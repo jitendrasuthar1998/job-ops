@@ -52,5 +52,6 @@
 ## 3. Challenges & Trade-offs Log
 *(To be expanded at the end of Phases 1–4 as real implementation challenges arise.)*
 
-- **Phase 0:** Established strict separation between persistent client state (Zustand + `localStorage`) and stateless AI inference (`/api/interview`), ensuring the app remains 100% functional even when no LLM server is running.
+- **Phase 0:** Established strict separation between persistent client state and stateless AI inference (`/api/interview`), ensuring the app remains 100% functional even when no LLM server is running.
+- **Phase 1:** Replaced Prisma with direct `pg` (`node-postgres`) `Pool` + idempotent `ensureSchema()` (`CREATE TABLE IF NOT EXISTS`) in `lib/db.ts`. This eliminates code-generation steps (`prisma generate`), avoids Turbopack/Next.js `.prisma/client` bundling pitfalls, works out-of-the-box with Supabase's transaction pooler (port 6543), and auto-provisions tables on first request. Implemented `bcryptjs` + `jose` HTTP-only JWT cookies and `/api/bootstrap` for parallelized workspace hydration.
 

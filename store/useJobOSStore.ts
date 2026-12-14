@@ -1,10 +1,9 @@
 "use client";
 
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { createSeedData } from "@/lib/seedData";
-import { deepClone, generateId } from "@/lib/utils";
+import { deepClone } from "@/lib/utils";
 import {
+  AuthUser,
   BaseResume,
   Contact,
   InterviewMode,
@@ -18,7 +17,11 @@ import {
 } from "@/types/job-os";
 
 export interface JobOSState {
-  hasHydrated: boolean;
+  user: AuthUser | null;
+  hasBootstrapped: boolean;
+  isLoading: boolean;
+  syncError: string | null;
+
   jobs: Record<string, JobApplication>;
   jobOrder: string[];
   contacts: Record<string, Contact>;
@@ -30,428 +33,471 @@ export interface JobOSState {
   interviewSessions: Record<string, InterviewSession>;
   interviewSessionOrder: string[];
 
-  setHasHydrated: (hydrated: boolean) => void;
-  resetToSeed: () => void;
+  bootstrap: () => Promise<boolean>;
+  setUser: (user: AuthUser | null) => void;
+  logout: () => Promise<void>;
+  loadSampleData: () => Promise<void>;
 
   // Jobs
   addJob: (
     input: Omit<JobApplication, "id" | "atsScore" | "updatedAt">
-  ) => string;
-  updateJob: (id: string, patch: Partial<JobApplication>) => void;
-  moveJobStatus: (id: string, status: JobStatus) => void;
-  deleteJob: (id: string) => void;
+  ) => Promise<string | null >;
+updateJob: (id: string, patch: Partial<JobApplication>) => Promise<void>;
+moveJobStatus: (id: string, status: JobStatus) => Promise<void>;
+deleteJob: (id: string) => Promise<void>;
 
-  // Contacts
-  addContact: (input: Omit<Contact, "id" | "updatedAt">) => string;
-  updateContact: (id: string, patch: Partial<Contact>) => void;
-  deleteContact: (id: string) => void;
-  toggleContactJobLink: (contactId: string, jobId: string) => void;
+// Contacts
+addContact: (input: Omit<Contact, "id" | "updatedAt">) => Promise<string | null>;
+updateContact: (id: string, patch: Partial<Contact>) => Promise<void>;
+deleteContact: (id: string) => Promise<void>;
+toggleContactJobLink: (contactId: string, jobId: string) => Promise<void>;
 
-  // Resumes
-  addBaseResume: (title: string, content: ResumeContent) => string;
-  updateBaseResume: (
-    id: string,
-    patch: Partial<Pick<BaseResume, "title" | "content">>
-  ) => void;
-  deleteBaseResume: (id: string) => void;
-  cloneResumeForJob: (sourceResumeId: string, jobId: string) => string | null;
-  updateTailoredResumeContent: (id: string, content: ResumeContent) => void;
-  updateTailoredResumeTitle: (id: string, title: string) => void;
-  deleteTailoredResume: (id: string) => void;
-  syncAtsScore: (tailoredResumeId: string, score: number) => void;
+// Resumes
+addBaseResume: (title: string, content: ResumeContent) => Promise<string | null>;
+updateBaseResume: (
+  id: string,
+  patch: Partial<Pick<BaseResume, "title" | "content">>
+  ) => Promise<void>;
+deleteBaseResume: (id: string) => Promise<void>;
+cloneResumeForJob: (
+  sourceResumeId: string,
+  jobId: string
+) => Promise<string | null>;
+updateTailoredResumeContent: (
+  id: string,
+  content: ResumeContent,
+  atsScore?: number
+) => Promise<void>;
+updateTailoredResumeTitle: (id: string, title: string) => Promise<void>;
+deleteTailoredResume: (id: string) => Promise<void>;
+syncAtsScore: (tailoredResumeId: string, score: number) => void;
 
-  // Interview Sessions
-  createInterviewSession: (
-    jobId: string,
-    tailoredResumeId: string | null,
-    mode: InterviewMode
-  ) => string;
-  appendInterviewTurn: (sessionId: string, turn: InterviewTurn) => void;
-  updateLastInterviewTurn: (
-    sessionId: string,
-    patch: Partial<InterviewTurn>
-  ) => void;
-  setInterviewScorecard: (
-    sessionId: string,
-    scorecard: InterviewScorecard
-  ) => void;
-  deleteInterviewSession: (sessionId: string) => void;
+// Interview Sessions
+createInterviewSession: (
+  jobId: string,
+  tailoredResumeId: string | null,
+  mode: InterviewMode
+  ) => Promise<string | null>;
+appendInterviewTurn: (sessionId: string, turn: InterviewTurn) => void;
+updateLastInterviewTurn: (
+  sessionId: string,
+  patch: Partial<InterviewTurn>
+) => void;
+setInterviewScorecard: (
+  sessionId: string,
+  scorecard: InterviewScorecard
+) => void;
+deleteInterviewSession: (sessionId: string) => Promise<void>;
 }
 
-const initialSeed = createSeedData();
+const emptyWorkspace = {
+  jobs: {} as Record<string, JobApplication>,
+  jobOrder: [] as string[],
+  contacts: {} as Record<string, Contact>,
+  contactOrder: [] as string[],
+  baseResumes: {} as Record<string, BaseResume>,
+  baseResumeOrder: [] as string[],
+  tailoredResumes: {} as Record<string, TailoredResume>,
+  tailoredResumeOrder: [] as string[],
+  interviewSessions: {} as Record<string, InterviewSession>,
+  interviewSessionOrder: [] as string[],
+};
 
-export const useJobOSStore = create<JobOSState>()(
-  persist(
-    (set, get) => ({
-      hasHydrated: false,
-      ...initialSeed,
+      export const useJobOSStore = create<JobOSState>()((set, get) => ({
+        user: null,
+        hasBootstrapped: false,
+        isLoading: false,
+        syncError: null,
+        ...emptyWorkspace,
 
-      setHasHydrated: (hydrated) => set({ hasHydrated: hydrated }),
+        setUser: (user) => set({ user }),
 
-      resetToSeed: () => {
-        const fresh = createSeedData();
-        set({ ...fresh });
-      },
+            bootstrap: async () => {
+              set({ isLoading: true, syncError: null });
+              try {
+                const res = await fetch("/api/bootstrap", { cache: "no-store" });
+                if (res.status === 401) {
+                  set({
+                    user: null,
+                    ...emptyWorkspace,
+                    hasBootstrapped: true,
+                    isLoading: false,
+                  });
+                return false;
+              }
+      if (!res.ok) {
+                throw new Error("Failed to load workspace");
+              }
+              const data = await res.json();
+              set({
+                user: data.user,
+                jobs: data.jobs ?? {},
+                jobOrder: data.jobOrder ?? [],
+                contacts: data.contacts ?? {},
+                contactOrder: data.contactOrder ?? [],
+                baseResumes: data.baseResumes ?? {},
+                baseResumeOrder: data.baseResumeOrder ?? [],
+                tailoredResumes: data.tailoredResumes ?? {},
+                tailoredResumeOrder: data.tailoredResumeOrder ?? [],
+                interviewSessions: data.interviewSessions ?? {},
+                interviewSessionOrder: data.interviewSessionOrder ?? [],
+                hasBootstrapped: true,
+                isLoading: false,
+              });
+              return true;
+            } catch (err) {
+              set({
+                hasBootstrapped: true,
+                isLoading: false,
+                syncError:
+                  err instanceof Error ? err.message : "Failed to connect to server",
+              });
+              return false;
+            }
+          },
 
-      addJob: (input) => {
-        const id = generateId("job");
-        const now = new Date().toISOString();
-        const newJob: JobApplication = {
-          ...input,
-          id,
-          atsScore: null,
-          updatedAt: now,
-        };
-        set((state) => ({
-          jobs: { ...state.jobs, [id]: newJob },
-          jobOrder: [id, ...state.jobOrder],
-        }));
-        return id;
-      },
-
-      updateJob: (id, patch) => {
-        set((state) => {
-          const existing = state.jobs[id];
-          if (!existing) return state;
-          return {
-            jobs: {
-              ...state.jobs,
-              [id]: {
-                ...existing,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-              },
+            logout: async () => {
+              await fetch("/api/auth/logout", { method: "POST" });
+              set({
+                user: null,
+                ...emptyWorkspace,
+                hasBootstrapped: true,
+              });
             },
-          };
-        });
-      },
 
-      moveJobStatus: (id, status) => {
-        set((state) => {
-          const existing = state.jobs[id];
-          if (!existing) return state;
-          const now = new Date().toISOString();
-          return {
-            jobs: {
-              ...state.jobs,
-              [id]: {
-                ...existing,
-                status,
-                appliedAt:
-                  status === "applied" && !existing.appliedAt
-                    ? now
-                    : existing.appliedAt,
-                updatedAt: now,
-              },
-            },
-          };
-        });
-      },
+                loadSampleData: async () => {
+                  set({ isLoading: true });
+                  const res = await fetch("/api/demo-seed", { method: "POST" });
+                  if (res.ok) {
+                    await get().bootstrap();
+                  } else {
+                    set({ isLoading: false });
+                  }
+                },
 
-      deleteJob: (id) => {
-        set((state) => {
-          const nextJobs = { ...state.jobs };
-          delete nextJobs[id];
+                addJob: async (input) => {
+                  const res = await fetch("/api/jobs", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(input),
+                  });
+                  if (!res.ok) return null;
+                  const { job } = (await res.json()) as { job: JobApplication };
+                  set((state) => ({
+                    jobs: { ...state.jobs, [job.id]: job },
+                    jobOrder: [job.id, ...state.jobOrder],
+                  }));
+                  return job.id;
+                },
 
-          const nextContacts: Record<string, Contact> = {};
-          for (const [cid, contact] of Object.entries(state.contacts)) {
-            nextContacts[cid] = contact.jobIds.includes(id)
-              ? {
-                  ...contact,
-                  jobIds: contact.jobIds.filter((jid) => jid !== id),
-                }
-              : contact;
-          }
-
-          return {
-            jobs: nextJobs,
-            jobOrder: state.jobOrder.filter((jid) => jid !== id),
-            contacts: nextContacts,
-          };
-        });
-      },
-
-      addContact: (input) => {
-        const id = generateId("cnt");
-        const newContact: Contact = {
-          ...input,
-          id,
-          updatedAt: new Date().toISOString(),
-        };
-        set((state) => ({
-          contacts: { ...state.contacts, [id]: newContact },
-          contactOrder: [id, ...state.contactOrder],
-        }));
-        return id;
-      },
-
-      updateContact: (id, patch) => {
-        set((state) => {
-          const existing = state.contacts[id];
-          if (!existing) return state;
-          return {
-            contacts: {
-              ...state.contacts,
-              [id]: {
-                ...existing,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
-
-      deleteContact: (id) => {
-        set((state) => {
-          const nextContacts = { ...state.contacts };
-          delete nextContacts[id];
-          return {
-            contacts: nextContacts,
-            contactOrder: state.contactOrder.filter((cid) => cid !== id),
-          };
-        });
-      },
-
-      toggleContactJobLink: (contactId, jobId) => {
-        set((state) => {
-          const existing = state.contacts[contactId];
-          if (!existing) return state;
-          const exists = existing.jobIds.includes(jobId);
-          return {
-            contacts: {
-              ...state.contacts,
-              [contactId]: {
-                ...existing,
-                jobIds: exists
-                  ? existing.jobIds.filter((id) => id !== jobId)
-                  : [...existing.jobIds, jobId],
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
-
-      addBaseResume: (title, content) => {
-        const id = generateId("base");
-        const newResume: BaseResume = {
-          id,
-          title,
-          content: deepClone(content),
-          updatedAt: new Date().toISOString(),
-        };
-        set((state) => ({
-          baseResumes: { ...state.baseResumes, [id]: newResume },
-          baseResumeOrder: [id, ...state.baseResumeOrder],
-        }));
-        return id;
-      },
-
-      updateBaseResume: (id, patch) => {
-        set((state) => {
-          const existing = state.baseResumes[id];
-          if (!existing) return state;
-          return {
-            baseResumes: {
-              ...state.baseResumes,
-              [id]: {
-                ...existing,
-                ...patch,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
-
-      deleteBaseResume: (id) => {
-        set((state) => {
-          const next = { ...state.baseResumes };
-          delete next[id];
-          return {
-            baseResumes: next,
-            baseResumeOrder: state.baseResumeOrder.filter((rid) => rid !== id),
-          };
-        });
-      },
-
-      cloneResumeForJob: (sourceResumeId, jobId) => {
-        const state = get();
-        const job = state.jobs[jobId];
-        const source =
-          state.baseResumes[sourceResumeId] ||
-          state.tailoredResumes[sourceResumeId];
-        if (!job || !source) return null;
-
-        const id = generateId("tailored");
-        const now = new Date().toISOString();
-        const cloned: TailoredResume = {
-          id,
-          title: `${job.company} — ${job.role}`,
-          baseResumeId:
-            "baseResumeId" in source ? source.baseResumeId : source.id,
-          jobId,
-          atsScore: 0,
-          content: deepClone(source.content),
-          updatedAt: now,
-        };
-
-        set((prev) => ({
-          tailoredResumes: { ...prev.tailoredResumes, [id]: cloned },
-          tailoredResumeOrder: [id, ...prev.tailoredResumeOrder],
-        }));
-        return id;
-      },
-
-      updateTailoredResumeContent: (id, content) => {
-        set((state) => {
-          const existing = state.tailoredResumes[id];
-          if (!existing) return state;
-          return {
-            tailoredResumes: {
-              ...state.tailoredResumes,
-              [id]: {
-                ...existing,
-                content,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
-
-      updateTailoredResumeTitle: (id, title) => {
-        set((state) => {
-          const existing = state.tailoredResumes[id];
-          if (!existing) return state;
-          return {
-            tailoredResumes: {
-              ...state.tailoredResumes,
-              [id]: {
-                ...existing,
-                title,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
-
-      deleteTailoredResume: (id) => {
-        set((state) => {
-          const next = { ...state.tailoredResumes };
-          delete next[id];
-          return {
-            tailoredResumes: next,
-            tailoredResumeOrder: state.tailoredResumeOrder.filter(
-              (rid) => rid !== id
-            ),
-          };
-        });
-      },
-
-      syncAtsScore: (tailoredResumeId, score) => {
-        set((state) => {
-          const tailored = state.tailoredResumes[tailoredResumeId];
-          if (!tailored) return state;
-          const job = state.jobs[tailored.jobId];
-          return {
-            tailoredResumes: {
-              ...state.tailoredResumes,
-              [tailoredResumeId]: {
-                ...tailored,
-                atsScore: score,
-              },
-            },
-            jobs: job
-              ? {
-                  ...state.jobs,
-                  [job.id]: {
-                    ...job,
-                    atsScore: score,
+              updateJob: async (id, patch) => {
+                const prev = get().jobs[id];
+                if (!prev) return;
+                set((state) => ({
+                  jobs: {
+                    ...state.jobs,
+                    [id]: { ...prev, ...patch, updatedAt: new Date().toISOString() },
                   },
-                }
-              : state.jobs,
-          };
-        });
-      },
-
-      createInterviewSession: (jobId, tailoredResumeId, mode) => {
-        const id = generateId("int");
-        const now = new Date().toISOString();
-        const session: InterviewSession = {
-          id,
-          jobId,
-          tailoredResumeId,
-          mode,
-          turns: [],
-          scorecard: null,
-          createdAt: now,
-          updatedAt: now,
-        };
-        set((state) => ({
-          interviewSessions: { ...state.interviewSessions, [id]: session },
-          interviewSessionOrder: [id, ...state.interviewSessionOrder],
-        }));
-        return id;
-      },
-
-      appendInterviewTurn: (sessionId, turn) => {
-        set((state) => {
-          const session = state.interviewSessions[sessionId];
-          if (!session) return state;
-          return {
-            interviewSessions: {
-              ...state.interviewSessions,
-              [sessionId]: {
-                ...session,
-                turns: [...session.turns, turn],
-                updatedAt: new Date().toISOString(),
+                }));
+                await fetch(`/api/jobs/${id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(patch),
+                });
               },
-            },
-          };
-        });
-      },
 
-      updateLastInterviewTurn: (sessionId, patch) => {
-        set((state) => {
-          const session = state.interviewSessions[sessionId];
-          if (!session || session.turns.length === 0) return state;
-          const turns = [...session.turns];
-          const lastIdx = turns.length - 1;
-          turns[lastIdx] = { ...turns[lastIdx], ...patch };
-          return {
-            interviewSessions: {
-              ...state.interviewSessions,
-              [sessionId]: {
-                ...session,
-                turns,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
+                  moveJobStatus: async (id, status) => {
+                    const prev = get().jobs[id];
+                    if (!prev) return;
+                    const now = new Date().toISOString();
+                    const appliedAt =
+                      status === "applied" && !prev.appliedAt ? now : prev.appliedAt;
+                    set((state) => ({
+                      jobs: {
+                        ...state.jobs,
+                        [id]: { ...prev, status, appliedAt, updatedAt: now },
+                      },
+                    }));
+                    await fetch(`/api/jobs/${id}`, {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ status, appliedAt }),
+                    });
+                  },
 
-      setInterviewScorecard: (sessionId, scorecard) => {
-        set((state) => {
-          const session = state.interviewSessions[sessionId];
-          if (!session) return state;
-          return {
-            interviewSessions: {
-              ...state.interviewSessions,
-              [sessionId]: {
-                ...session,
-                scorecard,
-                updatedAt: new Date().toISOString(),
-              },
-            },
-          };
-        });
-      },
+                      deleteJob: async (id) => {
+                        set((state) => {
+                          const nextJobs = { ...state.jobs };
+                          delete nextJobs[id];
+                          const nextContacts: Record<string, Contact> = {};
+                          for (const [cid, contact] of Object.entries(state.contacts)) {
+                            nextContacts[cid] = {
+                              ...contact,
+                              jobIds: contact.jobIds.filter((jid) => jid !== id),
+                            };
+                          }
+                          return {
+                            jobs: nextJobs,
+                            jobOrder: state.jobOrder.filter((jid) => jid !== id),
+                            contacts: nextContacts,
+                          };
+                        });
+                        await fetch(`/api/jobs/${id}`, { method: "DELETE" });
+                      },
 
-      deleteInterviewSession: (sessionId) => {
+                          addContact: async (input) => {
+                            const res = await fetch("/api/contacts", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify(input),
+                            });
+                            if (!res.ok) return null;
+                            const { contact } = (await res.json()) as { contact: Contact };
+                            set((state) => ({
+                              contacts: { ...state.contacts, [contact.id]: contact },
+                              contactOrder: [contact.id, ...state.contactOrder],
+                            }));
+                            return contact.id;
+                          },
+
+                              updateContact: async (id, patch) => {
+                                const prev = get().contacts[id];
+                                if (!prev) return;
+                                set((state) => ({
+                                  contacts: {
+                                    ...state.contacts,
+                                    [id]: { ...prev, ...patch, updatedAt: new Date().toISOString() },
+                                  },
+                                }));
+                                await fetch(`/api/contacts/${id}`, {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify(patch),
+                                });
+                              },
+
+                                  deleteContact: async (id) => {
+                                    set((state) => {
+                                      const next = { ...state.contacts };
+                                      delete next[id];
+                                      return {
+                                        contacts: next,
+                                        contactOrder: state.contactOrder.filter((cid) => cid !== id),
+                                      };
+                                    });
+                                    await fetch(`/api/contacts/${id}`, { method: "DELETE" });
+                                  },
+
+                                      toggleContactJobLink: async (contactId, jobId) => {
+                                        const existing = get().contacts[contactId];
+                                        if (!existing) return;
+                                        const nextJobIds = existing.jobIds.includes(jobId)
+                                          ? existing.jobIds.filter((id) => id !== jobId)
+                                          : [...existing.jobIds, jobId];
+                                        await get().updateContact(contactId, { jobIds: nextJobIds });
+                                      },
+
+                                          addBaseResume: async (title, content) => {
+                                            const res = await fetch("/api/resumes/base", {
+                                              method: "POST",
+                                              headers: { "Content-Type": "application/json" },
+                                              body: JSON.stringify({ title, content: deepClone(content) }),
+                                            });
+                                            if (!res.ok) return null;
+                                            const { resume } = (await res.json()) as { resume: BaseResume };
+                                            set((state) => ({
+                                              baseResumes: { ...state.baseResumes, [resume.id]: resume },
+                                              baseResumeOrder: [resume.id, ...state.baseResumeOrder],
+                                            }));
+                                            return resume.id;
+                                          },
+
+                                            updateBaseResume: async (id, patch) => {
+                                              const prev = get().baseResumes[id];
+                                              if (!prev) return;
+                                              set((state) => ({
+                                                baseResumes: {
+                                                  ...state.baseResumes,
+                                                  [id]: { ...prev, ...patch, updatedAt: new Date().toISOString() },
+                                                },
+                                              }));
+                                              await fetch(`/api/resumes/base/${id}`, {
+                                                method: "PATCH",
+                                                headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify(patch),
+                                              });
+                                            },
+
+                                                deleteBaseResume: async (id) => {
+                                                  set((state) => {
+                                                    const next = { ...state.baseResumes };
+                                                    delete next[id];
+                                                    return {
+                                                      baseResumes: next,
+                                                      baseResumeOrder: state.baseResumeOrder.filter((rid) => rid !== id),
+                                                    };
+                                                  });
+                                                  await fetch(`/api/resumes/base/${id}`, { method: "DELETE" });
+                                                },
+
+                                                cloneResumeForJob: async (sourceResumeId, jobId) => {
+                                                  const res = await fetch("/api/resumes/clone", {
+                                                    method: "POST",
+                                                    headers: { "Content-Type": "application/json" },
+                                                    body: JSON.stringify({ sourceResumeId, jobId }),
+                                                  });
+                                                  if (!res.ok) return null;
+                                                  const { tailoredResume } = (await res.json()) as {
+                                                    tailoredResume: TailoredResume;
+                                                  };
+                                                  set((state) => ({
+                                                    tailoredResumes: {
+                                                      ...state.tailoredResumes,
+                                                      [tailoredResume.id]: tailoredResume,
+                                                    },
+                                                    tailoredResumeOrder: [tailoredResume.id, ...state.tailoredResumeOrder],
+                                                  }));
+                                                  return tailoredResume.id;
+                                                },
+
+                                                    updateTailoredResumeContent: async (id, content, atsScore) => {
+                                                      const prev = get().tailoredResumes[id];
+                                                      if (!prev) return;
+                                                      set((state) => ({
+                                                        tailoredResumes: {
+                                                          ...state.tailoredResumes,
+                                                          [id]: {
+                                                            ...prev,
+                                                            content,
+                                                            atsScore: atsScore ?? prev.atsScore,
+                                                            updatedAt: new Date().toISOString(),
+                                                          },
+                                                        },
+                                                      }));
+                                                      await fetch(`/api/resumes/tailored/${id}`, {
+                                                        method: "PATCH",
+                                                        headers: { "Content-Type": "application/json" },
+                                                        body: JSON.stringify({ content, atsScore }),
+                                                      });
+                                                    },
+
+                                                        updateTailoredResumeTitle: async (id, title) => {
+                                                          const prev = get().tailoredResumes[id];
+                                                          if (!prev) return;
+                                                          set((state) => ({
+                                                            tailoredResumes: {
+                                                              ...state.tailoredResumes,
+                                                              [id]: { ...prev, title, updatedAt: new Date().toISOString() },
+                                                            },
+                                                          }));
+                                                          await fetch(`/api/resumes/tailored/${id}`, {
+                                                            method: "PATCH",
+                                                            headers: { "Content-Type": "application/json" },
+                                                            body: JSON.stringify({ title }),
+                                                          });
+                                                        },
+
+                                                            deleteTailoredResume: async (id) => {
+                                                              set((state) => {
+                                                                const next = { ...state.tailoredResumes };
+                                                                delete next[id];
+                                                                return {
+                                                                  tailoredResumes: next,
+                                                                  tailoredResumeOrder: state.tailoredResumeOrder.filter(
+                                                                    (rid) => rid !== id
+                                                                  ),
+                                                                };
+                                                              });
+                                                              await fetch(`/api/resumes/tailored/${id}`, { method: "DELETE" });
+                                                            },
+
+                                                                syncAtsScore: (tailoredResumeId, score) => {
+                                                                  set((state) => {
+                                                                    const tailored = state.tailoredResumes[tailoredResumeId];
+                                                                    if (!tailored) return state;
+                                                                    const job = state.jobs[tailored.jobId];
+                                                                    return {
+                                                                      tailoredResumes: {
+                                                                        ...state.tailoredResumes,
+                                                                        [tailoredResumeId]: { ...tailored, atsScore: score },
+                                                                      },
+                                                                      jobs: job
+                                                                        ? { ...state.jobs, [job.id]: { ...job, atsScore: score } }
+                                                                        : state.jobs,
+                                                                    };
+                                                                  });
+                                                                },
+
+                                                                    createInterviewSession: async (jobId, tailoredResumeId, mode) => {
+                                                                      const res = await fetch("/api/interview/sessions", {
+                                                                        method: "POST",
+                                                                        headers: { "Content-Type": "application/json" },
+                                                                        body: JSON.stringify({ jobId, tailoredResumeId, mode }),
+                                                                      });
+                                                                      if (!res.ok) return null;
+                                                                      const { session } = (await res.json()) as { session: InterviewSession };
+                                                                      set((state) => ({
+                                                                        interviewSessions: { ...state.interviewSessions, [session.id]: session },
+                                                                        interviewSessionOrder: [session.id, ...state.interviewSessionOrder],
+                                                                      }));
+                                                                      return session.id;
+                                                                    },
+
+                                                                        appendInterviewTurn: (sessionId, turn) => {
+                                                                          set((state) => {
+                                                                            const session = state.interviewSessions[sessionId];
+                                                                            if (!session) return state;
+                                                                            return {
+                                                                              interviewSessions: {
+                                                                                ...state.interviewSessions,
+                                                                                [sessionId]: {
+                                                                                  ...session,
+                                                                                  turns: [...session.turns, turn],
+                                                                                  updatedAt: new Date().toISOString(),
+                                                                                },
+                                                                              },
+                                                                            };
+                                                                          });
+                                                                        },
+
+                                                                            updateLastInterviewTurn: (sessionId, patch) => {
+                                                                              set((state) => {
+                                                                                const session = state.interviewSessions[sessionId];
+                                                                                if (!session || session.turns.length === 0) return state;
+                                                                                const turns = [...session.turns];
+                                                                                const lastIdx = turns.length - 1;
+                                                                                turns[lastIdx] = { ...turns[lastIdx], ...patch };
+                                                                                return {
+                                                                                  interviewSessions: {
+                                                                                    ...state.interviewSessions,
+                                                                                    [sessionId]: {
+                                                                                      ...session,
+                                                                                      turns,
+                                                                                      updatedAt: new Date().toISOString(),
+                                                                                    },
+                                                                                  },
+                                                                                };
+                                                                              });
+                                                                            },
+
+                                                                                setInterviewScorecard: (sessionId, scorecard) => {
+                                                                                  set((state) => {
+                                                                                    const session = state.interviewSessions[sessionId];
+                                                                                    if (!session) return state;
+                                                                                    return {
+                                                                                      interviewSessions: {
+                                                                                        ...state.interviewSessions,
+                                                                                        [sessionId]: {
+                                                                                          ...session,
+                                                                                          scorecard,
+                                                                                          updatedAt: new Date().toISOString(),
+                                                                                        },
+                                                                                      },
+                                                                                    };
+                                                                                  });
+                                                                                },
+
+      deleteInterviewSession: async (sessionId) => {
         set((state) => {
           const next = { ...state.interviewSessions };
           delete next[sessionId];
@@ -462,15 +508,8 @@ export const useJobOSStore = create<JobOSState>()(
             ),
           };
         });
+        await fetch(`/api/interview/sessions?id=${encodeURIComponent(sessionId)}`, {
+          method: "DELETE",
+        });
       },
-    }),
-    {
-      name: "job-search-os-v1",
-      storage: createJSONStorage(() => localStorage),
-      onRehydrateStorage: () => (state) => {
-        state?.setHasHydrated(true);
-      },
-    }
-  )
-);
-
+    }));
