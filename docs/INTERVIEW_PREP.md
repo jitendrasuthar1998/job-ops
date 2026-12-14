@@ -16,10 +16,14 @@
 - **Why:** In React, `contentEditable` creates a well-known conflict between browser DOM mutations (cursor position, undo stack, pasted HTML) and React's virtual DOM reconciliation—leading to caret jumping, stray `<div>`/`<br>` tags, and XSS/formatting sanitization headaches. A transparent, borderless `<textarea>` controlled by React state with height synced to `scrollHeight` gives **true WYSIWYG typography** with predictable controlled-input semantics and plain-text safety.
 - **Trade-off:** Multi-style rich text within a single bullet (e.g., bolding one word mid-sentence) isn't supported out of the box, which is actually desirable for clean, ATS-safe resume formatting.
 
-### 1.3 Normalized Zustand Store (`Record<string, T>`) + `localStorage` vs. Nested State or Backend DB
-- **Decision:** Store entities (`jobs`, `contacts`, `baseResumes`, `tailoredResumes`, `interviewSessions`) in normalized lookup maps with `zustand/middleware` (`persist`).
-- **Why:** A Job Application links to multiple Contacts and Tailored Resumes, and an Interview Session reads from both a Job and a Tailored Resume. If data were nested inside `JobApplication`, updating a contact's follow-up date or a tailored resume's ATS score would require deep immutable tree updates and risk stale duplicates. Normalization makes updates $O(1)$ and keeps every view consistent. Using `localStorage` keeps the app **zero-cost, zero-auth, and instant-loading**.
-- **Trade-off:** `localStorage` has a ~5MB quota and is single-browser; however, text-only JSON for hundreds of applications and resumes typically stays well under 500KB, and the normalized store shape maps cleanly to IndexedDB or Postgres/SQLite later.
+### 1.3 Normalized Zustand Cache + PostgreSQL (Prisma) vs. `localStorage`-Only
+- **Decision:** Persist all entities (`User`, `JobApplication`, `Contact`, `BaseResume`, `TailoredResume`, `InterviewSession`) in **PostgreSQL** via **Prisma ORM**, while using a normalized Zustand store on the client as an optimistic UI cache hydrated from `/api/bootstrap`.
+- **Why:** `localStorage`-only locks data to a single browser and device. Moving to PostgreSQL + REST APIs makes the workspace truly multi-device, durable, and shareable across environments, while keeping Zustand's normalized `Record<string, T>` shape gives us instant optimistic UI updates (e.g., smooth Kanban drag-and-drop) before the background `PATCH` resolves.
+- **Trade-off:** Requires running a PostgreSQL instance (local Docker/Postgres or free cloud Postgres like Neon/Supabase) and handling auth/tenant isolation (`userId` checks on every API route).
+
+### 1.4 Stateless HTTP-Only JWT Auth (`bcryptjs` + `jose`) vs. External OAuth-Only
+- **Decision:** Implement self-contained Email/Password authentication using `bcryptjs` for password hashing and `jose` for `HS256` JWTs stored in `HttpOnly`, `SameSite=Lax` cookies.
+- **Why:** Works 100% self-hosted with zero third-party OAuth app configuration, never exposes tokens to `localStorage`/JS (mitigating XSS token theft), and works seamlessly in Next.js App Router Route Handlers.
 
 ### 1.4 Client-Side NLP (`lib/atsAnalyzer.ts`) vs. Paid LLM/Embedding APIs
 - **Decision:** Implement real-time ATS keyword extraction and scoring purely client-side in TypeScript.
