@@ -54,4 +54,5 @@
 
 - **Phase 0:** Established strict separation between persistent client state and stateless AI inference (`/api/interview`), ensuring the app remains 100% functional even when no LLM server is running.
 - **Phase 1:** Replaced Prisma with direct `pg` (`node-postgres`) `Pool` + idempotent `ensureSchema()` (`CREATE TABLE IF NOT EXISTS`) in `lib/db.ts`. This eliminates code-generation steps (`prisma generate`), avoids Turbopack/Next.js `.prisma/client` bundling pitfalls, works out-of-the-box with Supabase's transaction pooler (port 6543), and auto-provisions tables on first request. Implemented `bcryptjs` + `jose` HTTP-only JWT cookies and `/api/bootstrap` for parallelized workspace hydration.
+- **Phase 2:** Used optimistic UI updates in `useJobOSStore` for Kanban drag-and-drop (`@dnd-kit/core`) and inline status changes, paired with parameterized `PATCH` endpoints. Enforced multi-tenant ownership on many-to-many `contact_jobs` inserts (`INSERT INTO contact_jobs ... SELECT $1, id FROM job_applications WHERE id = $2 AND user_id = $3`) so users can never link another tenant's job ID.
 

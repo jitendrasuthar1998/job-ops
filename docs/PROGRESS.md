@@ -1,6 +1,6 @@
 # Job Search OS — Implementation Progress
 
-**Current Active Phase:** `Phase 1: Foundation, Database, Auth & App Shell` (Completed — Awaiting Approval for Phase 2)
+**Current Active Phase:** `Phase 2: Job Search CRM & Networking CRM` (Completed — Awaiting Approval for Phase 3)
 
 ---
 
@@ -24,11 +24,11 @@
 - [x] Install `pg` + `@types/pg` and verify TypeScript (`npx tsc --noEmit` passed).
 
 ### Phase 2: Job Search CRM & Networking CRM (Full-Stack APIs)
-- [ ] Build `/api/jobs` and `/api/jobs/[id]` REST endpoints.
-- [ ] Build `/api/contacts` and `/api/contacts/[id]` REST endpoints (with many-to-many job linking).
-- [ ] Build `/jobs` page with Kanban (`@dnd-kit`) + Table view toggle, Add/Edit modal, and Job Detail drawer.
-- [ ] Build `/networking` page with Contacts list, filters, overdue follow-up highlights, and Outreach Template copier.
-- [ ] Verify build/lint and update docs.
+- [x] Build `/api/jobs` and `/api/jobs/[id]` REST endpoints.
+- [x] Build `/api/contacts` and `/api/contacts/[id]` REST endpoints (with many-to-many job linking).
+- [x] Build `/jobs` page with Kanban (`@dnd-kit`) + Table view toggle, Add/Edit modal, and Job Detail drawer.
+- [x] Build `/networking` page with Contacts list, filters, overdue follow-up highlights, and Outreach Template copier.
+- [x] Verify `npx tsc --noEmit` and `npm run lint` (0 errors) and update docs.
 
 ### Phase 3: Resume Hub, Clone Flow, Inline WYSIWYG Editor & Live ATS
 - [ ] Build `/api/resumes/base`, `/api/resumes/clone`, and `/api/resumes/tailored/[id]` endpoints (with transactional `atsScore` sync to `JobApplication`).
@@ -50,4 +50,5 @@
 | :--- | :--- | :--- |
 | 2026-12-14 | Phase 0 | Created `docs/ARCHITECTURE.md`, `docs/PROGRESS.md`, and `docs/INTERVIEW_PREP.md`. |
 | 2026-12-14 | Phase 0 (Rev) | Upgraded architecture from `localStorage`-only to full-stack PostgreSQL + Prisma ORM + Email/Password Auth (`bcryptjs` + `jose` HTTP-only cookies) + REST APIs. |
-| 2026-12-14 | Phase 1 | Implemented Prisma schema, `lib/auth.ts`, `/api/auth/*`, `/api/bootstrap`, `/api/demo-seed`, `/login`, `/signup`, `useJobOSStore.ts`, `AppShell.tsx`, and Dashboard (`app/page.tsx`). |
+| 2026-12-14 | Phase 1 | Implemented PostgreSQL (`pg`) auto-schema (`lib/db.ts`), `lib/auth.ts`, `/api/auth/*`, `/api/bootstrap`, `/api/demo-seed`, `/login`, `/signup`, `useJobOSStore.ts`, `AppShell.tsx`, and Dashboard (`app/page.tsx`). |
+| 2026-12-14 | Phase 2 | Implemented `/api/jobs`, `/api/jobs/[id]`, `/api/contacts`, `/api/contacts/[id]` (with transactional `contact_jobs` join), `/jobs` (Kanban `@dnd-kit` + Table + Drawer + Modal), and `/networking` (filters, follow-up highlights, outreach templates). |
