@@ -1,6 +1,6 @@
 # Job Search OS — Implementation Progress
 
-**Current Active Phase:** `Phase 2: Job Search CRM & Networking CRM` (Completed — Awaiting Approval for Phase 3)
+**Current Active Phase:** `Phase 3: Resume Hub, Clone Flow, Inline WYSIWYG Editor & Live ATS` (Completed — Awaiting Approval for Phase 4)
 
 ---
 
@@ -31,11 +31,11 @@
 - [x] Verify `npx tsc --noEmit` and `npm run lint` (0 errors) and update docs.
 
 ### Phase 3: Resume Hub, Clone Flow, Inline WYSIWYG Editor & Live ATS
-- [ ] Build `/api/resumes/base`, `/api/resumes/clone`, and `/api/resumes/tailored/[id]` endpoints (with transactional `atsScore` sync to `JobApplication`).
-- [ ] Build `/resumes` hub with Master Resumes vs. Tailored Resumes tabs.
-- [ ] Build `<EditableText />` and `ResumeA4Canvas` (`210mm x 297mm`) with hover DnD controls and debounced DB auto-save.
-- [ ] Implement `lib/atsAnalyzer.ts` live ATS sidebar + `react-to-print` PDF export.
-- [ ] Verify build/lint and update docs.
+- [x] Build `/api/resumes/base`, `/api/resumes/clone`, and `/api/resumes/tailored/[id]` endpoints (with transactional `atsScore` sync to `JobApplication`).
+- [x] Build `/resumes` hub with Master Resumes vs. Tailored Resumes tabs.
+- [x] Build `<EditableText />` and `ResumeA4Canvas` (`210mm x 297mm`) with hover DnD controls and debounced DB auto-save.
+- [x] Implement `lib/atsAnalyzer.ts` live ATS sidebar + `react-to-print` PDF export.
+- [x] Verify `npx tsc --noEmit` and `npm run lint` (0 errors) and update docs.
 
 ### Phase 4: Context-Aware AI Mock Interviewer
 - [ ] Build `/api/interview` and `/api/interview/sessions` with `LLM_PROVIDER=ollama | gemini` and PostgreSQL persistence.
@@ -52,3 +52,4 @@
 | 2026-12-14 | Phase 0 (Rev) | Upgraded architecture from `localStorage`-only to full-stack PostgreSQL + Prisma ORM + Email/Password Auth (`bcryptjs` + `jose` HTTP-only cookies) + REST APIs. |
 | 2026-12-14 | Phase 1 | Implemented PostgreSQL (`pg`) auto-schema (`lib/db.ts`), `lib/auth.ts`, `/api/auth/*`, `/api/bootstrap`, `/api/demo-seed`, `/login`, `/signup`, `useJobOSStore.ts`, `AppShell.tsx`, and Dashboard (`app/page.tsx`). |
 | 2026-12-14 | Phase 2 | Implemented `/api/jobs`, `/api/jobs/[id]`, `/api/contacts`, `/api/contacts/[id]` (with transactional `contact_jobs` join), `/jobs` (Kanban `@dnd-kit` + Table + Drawer + Modal), and `/networking` (filters, follow-up highlights, outreach templates). |
+| 2026-12-14 | Phase 3 | Implemented `/api/resumes/*` (base, clone, tailored with atomic `ats_score` sync), `/resumes` hub + `TailorResumeModal`, `<EditableText />`, `ResumeA4Canvas` (`210mm x 297mm` + `@dnd-kit/sortable`), `lib/atsAnalyzer.ts` live sidebar, and `react-to-print` `@media print` PDF export. |
