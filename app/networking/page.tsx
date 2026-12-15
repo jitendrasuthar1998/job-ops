@@ -10,8 +10,10 @@ import {
   Mail,
   Plus,
   Search,
+  Sparkles,
   Trash2,
 } from "lucide-react";
+import { EmailWriterModal } from "@/components/jobs/EmailWriterModal";
 import {
   ContactModal,
   OUTREACH_STATUS_OPTIONS,
@@ -43,6 +45,10 @@ export default function NetworkingPage() {
   const [dueOnly, setDueOnly] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingContact, setEditingContact] = useState<Contact | null>(null);
+  const [emailModalTarget, setEmailModalTarget] = useState<{
+    contactId: string;
+    jobId: string | null;
+  } | null>(null);
 
   const allJobs = useMemo(
     () => jobOrder.map((id) => jobs[id]).filter(Boolean),
@@ -81,14 +87,29 @@ export default function NetworkingPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddModal(true)}
-          className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition-colors self-start sm:self-auto"
-        >
-          <Plus className="h-4 w-4" />
-          Add Contact
-        </button>
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() =>
+              setEmailModalTarget({
+                contactId: "",
+                jobId: allJobs[0]?.id ?? null,
+              })
+            }
+            className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 px-3.5 py-2 text-sm font-semibold text-indigo-300 transition-colors"
+          >
+            <Sparkles className="h-4 w-4" />
+            AI Write Email
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddModal(true)}
+            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition-colors"
+          >
+            <Plus className="h-4 w-4" />
+            Add Contact
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -175,6 +196,19 @@ export default function NetworkingPage() {
                   </div>
 
                   <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEmailModalTarget({
+                          contactId: contact.id,
+                          jobId: contact.jobIds[0] ?? allJobs[0]?.id ?? null,
+                        })
+                      }
+                      className="p-1.5 rounded-lg text-indigo-400 hover:text-indigo-300 hover:bg-slate-800"
+                      title="AI Write Email to this contact"
+                    >
+                      <Sparkles className="h-4 w-4" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => setEditingContact(contact)}
@@ -303,6 +337,16 @@ export default function NetworkingPage() {
           onSave={async (data) => {
             await updateContact(editingContact.id, data);
           }}
+        />
+      )}
+
+      {emailModalTarget && (
+        <EmailWriterModal
+          jobs={allJobs}
+          contacts={contactOrder.map((id) => contacts[id]).filter(Boolean)}
+          initialJobId={emailModalTarget.jobId}
+          initialContactId={emailModalTarget.contactId}
+          onClose={() => setEmailModalTarget(null)}
         />
       )}
     </div>

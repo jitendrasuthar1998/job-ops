@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { analyzeResumeAgainstJD } from "@/lib/atsAnalyzer";
 import { getSessionUser } from "@/lib/auth";
+import { getRelevantKnowledgeContext } from "@/lib/knowledgeHelper";
 import { deepClone, sanitizeResumeText } from "@/lib/utils";
 import { ResumeContent } from "@/types/job-os";
 
@@ -142,6 +143,10 @@ export async function POST(req: NextRequest) {
     }
 
     const beforeAnalysis = analyzeResumeAgainstJD(body.content, jdText);
+    const knowledgeContext = await getRelevantKnowledgeContext(
+      user.id,
+      jdText
+    );
 
     const compactResume = {
       title: body.content.header.title,
@@ -168,7 +173,7 @@ export async function POST(req: NextRequest) {
     const systemPrompt = `You are an expert ATS resume editor. Your job is to make SURGICAL, MINIMAL edits to tailor the candidate's resume to the target Job Description.
 CRITICAL RULES:
 1. DO NOT rewrite the whole resume. Only return patches for specific items that actually need improvement or missing JD keywords.
-2. NEVER invent fake companies, roles, dates, or fake metrics. Keep the candidate's real achievements intact.
+2. NEVER invent fake companies, roles, dates, or fake metrics. Keep the candidate's real achievements intact. If a Verified Career Knowledge Base (CAR Statements) is provided, draw ONLY from those verified facts and the existing Resume—never invent anything outside them.
 3. Only patch bullets where integrating a relevant JD keyword or sharpening wording clearly improves ATS match. Leave already-strong bullets untouched (omit them from patches).
 4. Never escape $, %, &, or # with backslashes.
 
@@ -190,12 +195,16 @@ Return STRICT JSON ONLY:
   ]
 }`;
 
-    const userPrompt = `Missing JD Keywords detected by ATS: ${
-      beforeAnalysis.missingKeywords.join(", ") || "None"
-    }\n\nTarget Job Description:\n${jdText.slice(
-      0,
-      4000
-    )}\n\nCandidate Resume (with IDs):\n${JSON.stringify(compactResume)}`;
+    const userPrompt = `Missing JD Keywords detected by ATS: ${beforeAnalysis.missingKeywords.join(", ") || "None"
+      }\n\nTarget Job Description:\n${jdText.slice(
+        0,
+        4000
+    )
+  } \n\nCandidate Resume(with IDs): \n${ JSON.stringify(compactResume) }${
+    knowledgeContext
+      ? `\n\nVerified Career Knowledge Base (CAR Statements — use ONLY verified details from here & the resume):\n${knowledgeContext}`
+      : ""
+  } `;
 
     const raw = await callLLM(systemPrompt, userPrompt);
     const patch = extractJsonObject<SurgicalTailorResponse>(raw);

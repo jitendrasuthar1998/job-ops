@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  BookOpen,
   Briefcase,
   FileText,
   Kanban,
@@ -25,6 +26,7 @@ const NAV_ITEMS = [
   { href: "/jobs", label: "Job Search CRM", icon: Kanban },
   { href: "/networking", label: "Networking CRM", icon: Users },
   { href: "/resumes", label: "Resume Hub", icon: FileText },
+  { href: "/knowledge", label: "Knowledge Base", icon: BookOpen },
   { href: "/interviewer", label: "Mock Interviewer", icon: MessageSquareCode },
 ];
 

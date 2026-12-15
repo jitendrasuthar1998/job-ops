@@ -129,15 +129,18 @@ export default function ResumeEditorPage() {
     };
   }, []);
 
+  const defaultExportName = useMemo(() => {
+    const person = (draftContent?.header.fullName || "Resume").trim();
+    const company = linkedJob?.company?.trim();
+    return [person, company, "Resume"]
+      .filter(Boolean)
+      .join("_")
+      .replace(/\s+/g, "_");
+  }, [draftContent?.header.fullName, linkedJob?.company]);
+
   const handlePrint = useReactToPrint({
     contentRef: canvasRef,
-    documentTitle: `${(
-      draftContent?.header.fullName ||
-      activeResume?.title ||
-      "Resume"
-    )
-      .trim()
-      .replace(/\s+/g, "_")}_Resume`,
+    documentTitle: defaultExportName,
   });
 
   if (!activeResume || !draftContent) {

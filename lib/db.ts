@@ -1,8 +1,11 @@
 import { Pool, QueryResult, QueryResultRow } from "pg";
 
+const SCHEMA_VERSION = 2;
+
 const globalForPg = globalThis as unknown as {
   pgPool: Pool | undefined;
   schemaReadyPromise: Promise<void> | undefined;
+  schemaVersion: number | undefined;
 };
 
 function createPool(): Pool {
@@ -116,20 +119,49 @@ CREATE TABLE IF NOT EXISTS interview_sessions (
 );
 CREATE INDEX IF NOT EXISTS idx_interviews_user ON interview_sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_interviews_job ON interview_sessions(job_id);
+
+CREATE TABLE IF NOT EXISTS knowledge_docs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  doc_type TEXT NOT NULL DEFAULT 'car_statement',
+  company TEXT NOT NULL DEFAULT '',
+  tags JSONB NOT NULL DEFAULT '[]'::jsonb,
+  content TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_user ON knowledge_docs(user_id);
+
+CREATE TABLE IF NOT EXISTS knowledge_chunks (
+  id TEXT PRIMARY KEY,
+  doc_id TEXT NOT NULL REFERENCES knowledge_docs(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  chunk_index INTEGER NOT NULL DEFAULT 0,
+  chunk_text TEXT NOT NULL,
+  embedding JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_user ON knowledge_chunks(user_id);
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_doc ON knowledge_chunks(doc_id);
 `;
 
 export async function ensureSchema(): Promise<void> {
-  if (!globalForPg.schemaReadyPromise) {
-    globalForPg.schemaReadyPromise = pool.query(SCHEMA_SQL).then(() => undefined);
+    if (
+      !globalForPg.schemaReadyPromise ||
+      globalForPg.schemaVersion !== SCHEMA_VERSION
+    ) {
+      globalForPg.schemaVersion = SCHEMA_VERSION;
+      globalForPg.schemaReadyPromise = pool.query(SCHEMA_SQL).then(() => undefined);
+    }
+    return globalForPg.schemaReadyPromise;
   }
-  return globalForPg.schemaReadyPromise;
-}
 
-export async function query<T extends QueryResultRow = QueryResultRow>(
-  text: string,
-  params?: unknown[]
-): Promise<QueryResult<T>> {
-  await ensureSchema();
-  return pool.query<T>(text, params);
-}
+  export async function query<T extends QueryResultRow = QueryResultRow>(
+    text: string,
+    params?: unknown[]
+  ): Promise<QueryResult<T>> {
+    await ensureSchema();
+    return pool.query<T>(text, params);
+  }
 

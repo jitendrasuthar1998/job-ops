@@ -11,6 +11,8 @@ import {
   InterviewTurn,
   JobApplication,
   JobStatus,
+  KnowledgeDoc,
+  KnowledgeDocType,
   OutreachStatus,
   ResumeContent,
   TailoredResume,
@@ -30,6 +32,7 @@ export async function GET() {
       baseResumeRes,
       tailoredResumeRes,
       sessionRes,
+      knowledgeRes,
     ] = await Promise.all([
       query<{
         id: string;
@@ -102,6 +105,18 @@ export async function GET() {
         updated_at: Date;
       }>(
         "SELECT id, job_id, tailored_resume_id, mode, turns, scorecard, created_at, updated_at FROM interview_sessions WHERE user_id = $1 ORDER BY updated_at DESC",
+        [user.id]
+      ),
+      query<{
+        id: string;
+        title: string;
+        doc_type: string;
+        company: string;
+        tags: string[];
+        content: string;
+        updated_at: Date;
+      }>(
+        "SELECT id, title, doc_type, company, tags, content, updated_at FROM knowledge_docs WHERE user_id = $1 ORDER BY updated_at DESC",
         [user.id]
       ),
     ]);
@@ -198,6 +213,21 @@ export async function GET() {
       interviewSessionOrder.push(row.id);
     }
 
+    const knowledgeDocs: Record<string, KnowledgeDoc> = {};
+    const knowledgeDocOrder: string[] = [];
+    for (const row of knowledgeRes.rows) {
+      knowledgeDocs[row.id] = {
+        id: row.id,
+        title: row.title,
+        docType: row.doc_type as KnowledgeDocType,
+        company: row.company,
+        tags: Array.isArray(row.tags) ? row.tags : [],
+        content: row.content,
+        updatedAt: new Date(row.updated_at).toISOString(),
+      };
+      knowledgeDocOrder.push(row.id);
+    }
+
     return NextResponse.json({
       user,
       jobs,
@@ -210,6 +240,8 @@ export async function GET() {
       tailoredResumeOrder,
       interviewSessions,
       interviewSessionOrder,
+      knowledgeDocs,
+      knowledgeDocOrder,
     });
   } catch (err) {
     console.error("Bootstrap error:", err);

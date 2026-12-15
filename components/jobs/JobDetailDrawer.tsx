@@ -6,6 +6,7 @@ import {
   Edit3,
   ExternalLink,
   FileText,
+  Mail,
   MapPin,
   MessageSquareCode,
   Sparkles,
@@ -24,6 +25,7 @@ interface JobDetailDrawerProps {
   onClose: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  onWriteEmail: () => void;
 }
 
 export function JobDetailDrawer({
@@ -33,6 +35,7 @@ export function JobDetailDrawer({
   onClose,
   onEdit,
   onDelete,
+  onWriteEmail,
 }: JobDetailDrawerProps) {
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end">
@@ -119,106 +122,114 @@ export function JobDetailDrawer({
           </div>
 
           {/* Quick Action CTAs */}
-          <div className="grid grid-cols-2 gap-3">
-            <Link
-              href={`/resumes?tailorJobId=${job.id}`}
-              className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-xs font-semibold text-white transition-colors"
-            >
-              <Sparkles className="h-4 w-4" />
-              Tailor Resume
-            </Link>
-            <Link
-              href={`/interviewer?jobId=${job.id}`}
-              className="flex items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/50 px-4 py-2.5 text-xs font-semibold text-slate-200 transition-colors"
-            >
-              <MessageSquareCode className="h-4 w-4 text-amber-400" />
-              Practice Interview
-            </Link>
-          </div>
-
-          {/* Linked Tailored Resumes */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
-              <FileText className="h-3.5 w-3.5" />
-              Tailored Resumes ({linkedResumes.length})
-            </h3>
-            {linkedResumes.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No tailored resume yet. Click &ldquo;Tailor Resume&rdquo; above
-                to clone a Master Resume for this role.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {linkedResumes.map((res) => (
-                  <Link
-                    key={res.id}
-                    href={`/resumes/${res.id}`}
-                    className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 hover:border-indigo-500/40 px-3.5 py-2.5 text-xs"
-                  >
-                    <span className="font-medium text-slate-200 truncate">
-                      {res.title}
-                    </span>
-                    <span className="font-mono text-emerald-400 shrink-0 ml-2">
-                      {res.atsScore}% ATS
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Linked Contacts */}
-          <div>
-            <div className="flex items-center justify-between mb-2.5">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Users className="h-3.5 w-3.5" />
-                Linked Contacts ({linkedContacts.length})
-              </h3>
+            <div className="grid grid-cols-3 gap-2.5">
               <Link
-                href="/networking"
-                className="text-xs text-indigo-400 hover:text-indigo-300"
+                href={`/resumes?tailorJobId=${job.id}`}
+                className="flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3 py-2.5 text-xs font-semibold text-white transition-colors"
               >
-                Manage in Networking CRM
+                <Sparkles className="h-3.5 w-3.5" />
+                Tailor Resume
+              </Link>
+              <button
+                type="button"
+                onClick={onWriteEmail}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 px-3 py-2.5 text-xs font-semibold text-indigo-300 transition-colors"
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Write Email
+              </button>
+              <Link
+                href={`/interviewer?jobId=${job.id}`}
+                className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-950 hover:border-amber-500/50 px-3 py-2.5 text-xs font-semibold text-slate-200 transition-colors"
+              >
+                <MessageSquareCode className="h-3.5 w-3.5 text-amber-400" />
+                Interview
               </Link>
             </div>
-            {linkedContacts.length === 0 ? (
-              <p className="text-xs text-slate-500">
-                No contacts linked to this application yet.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {linkedContacts.map((c) => (
-                  <div
-                    key={c.id}
-                    className="rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 flex items-center justify-between text-xs"
-                  >
-                    <div>
-                      <p className="font-semibold text-slate-200">{c.name}</p>
-                      <p className="text-slate-400">
-                        {c.role} · {c.relationship.replace("_", " ")}
-                      </p>
-                    </div>
-                    <span className="capitalize rounded-full border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300">
-                      {c.outreachStatus.replace("_", " ")}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
 
-          {/* Job Description */}
-          <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-              Job Description
-            </h3>
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-relaxed text-slate-300 whitespace-pre-wrap">
-              {job.jdText || "No job description added yet."}
+            {/* Linked Tailored Resumes */}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
+                <FileText className="h-3.5 w-3.5" />
+                Tailored Resumes ({linkedResumes.length})
+              </h3>
+              {linkedResumes.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No tailored resume yet. Click &ldquo;Tailor Resume&rdquo; above
+                  to clone a Master Resume for this role.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {linkedResumes.map((res) => (
+                    <Link
+                      key={res.id}
+                      href={`/resumes/${res.id}`}
+                      className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 hover:border-indigo-500/40 px-3.5 py-2.5 text-xs"
+                    >
+                      <span className="font-medium text-slate-200 truncate">
+                        {res.title}
+                      </span>
+                      <span className="font-mono text-emerald-400 shrink-0 ml-2">
+                        {res.atsScore}% ATS
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Linked Contacts */}
+            <div>
+              <div className="flex items-center justify-between mb-2.5">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                  <Users className="h-3.5 w-3.5" />
+                  Linked Contacts ({linkedContacts.length})
+                </h3>
+                <Link
+                  href="/networking"
+                  className="text-xs text-indigo-400 hover:text-indigo-300"
+                >
+                  Manage in Networking CRM
+                </Link>
+              </div>
+              {linkedContacts.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No contacts linked to this application yet.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {linkedContacts.map((c) => (
+                    <div
+                      key={c.id}
+                      className="rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2.5 flex items-center justify-between text-xs"
+                    >
+                      <div>
+                        <p className="font-semibold text-slate-200">{c.name}</p>
+                        <p className="text-slate-400">
+                          {c.role} · {c.relationship.replace("_", " ")}
+                        </p>
+                      </div>
+                      <span className="capitalize rounded-full border border-slate-700 px-2 py-0.5 text-[11px] text-slate-300">
+                        {c.outreachStatus.replace("_", " ")}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Job Description */}
+            <div>
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
+                Job Description
+              </h3>
+              <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 text-xs leading-relaxed text-slate-300 whitespace-pre-wrap">
+                {job.jdText || "No job description added yet."}
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+      );
 }
 

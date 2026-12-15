@@ -200,6 +200,22 @@ export interface InterviewScorecard {
   recommendedTopics: string[];
 }
 
+export type KnowledgeDocType =
+  | "car_statement"
+  | "project_notes"
+  | "achievement"
+  | "other";
+
+export interface KnowledgeDoc {
+  id: string;
+  title: string;
+  docType: KnowledgeDocType;
+  company: string;
+  tags: string[];
+  content: string;
+  updatedAt: string;
+}
+
 export interface InterviewSession {
   id: string;
   jobId: string;

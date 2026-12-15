@@ -1315,47 +1315,24 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
           >
             {(
               [
-                { val: content.header.phone, kind: undefined },
-                { val: content.header.email, kind: "email" as const },
-                { val: content.header.location, kind: undefined },
-                { val: content.header.linkedin, kind: "url" as const },
-                { val: content.header.github, kind: "url" as const },
-                { val: content.header.website, kind: "url" as const },
-              ] as Array<{ val: string; kind: "email" | "url" | undefined }>
+                content.header.phone,
+            content.header.email,
+            content.header.location,
+            content.header.linkedin,
+            content.header.github,
+            content.header.website,
+            ] as string[]
             )
-              .map((item) => ({
-                val: sanitizeResumeText(item.val).trim(),
-                kind: item.kind,
-              }))
-              .filter((item) => Boolean(item.val))
-              .map((item, idx, arr) => {
-                const href = item.kind
-                  ? toResumeHref(item.val, item.kind)
-                  : null;
-                return (
-                  <React.Fragment key={`${idx}-${item.val}`}>
-                    {href ? (
-                      <a
-                        href={href}
-                        target={item.kind === "email" ? undefined : "_blank"}
-                        rel={
-                          item.kind === "email"
-                            ? undefined
-                            : "noopener noreferrer"
-                        }
-                        className="text-zinc-700"
-                      >
-                        {item.val}
-                      </a>
-                    ) : (
-                      <span>{item.val}</span>
-                    )}
-                    {idx < arr.length - 1 && (
-                      <span className="mx-2 text-zinc-400"> | </span>
-                    )}
-                  </React.Fragment>
-                );
-              })}
+              .map((v) => sanitizeResumeText(v).trim())
+            .filter(Boolean)
+              .map((val, idx, arr) => (
+            <React.Fragment key={`${idx}-${val}`}>
+              <span>{val}</span>
+              {idx < arr.length - 1 && (
+                <span className="mx-2 text-zinc-400"> | </span>
+              )}
+            </React.Fragment>
+              ))}
           </p>
         </header>
 

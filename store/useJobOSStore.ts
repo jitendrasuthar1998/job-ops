@@ -12,6 +12,7 @@ import {
   InterviewTurn,
   JobApplication,
   JobStatus,
+  KnowledgeDoc,
   ResumeContent,
   TailoredResume,
 } from "@/types/job-os";
@@ -32,6 +33,8 @@ export interface JobOSState {
   tailoredResumeOrder: string[];
   interviewSessions: Record<string, InterviewSession>;
   interviewSessionOrder: string[];
+  knowledgeDocs: Record<string, KnowledgeDoc>;
+  knowledgeDocOrder: string[];
 
   bootstrap: () => Promise<boolean>;
   setUser: (user: AuthUser | null) => void;
@@ -88,6 +91,11 @@ setInterviewScorecard: (
   scorecard: InterviewScorecard
 ) => void;
 deleteInterviewSession: (sessionId: string) => Promise<void>;
+
+  // Knowledge Base (CAR Statements & Docs)
+  addKnowledgeDoc: (input: Omit<KnowledgeDoc, "id" | "updatedAt">) => Promise<string | null>;
+  updateKnowledgeDoc: (id: string, patch: Partial<KnowledgeDoc>) => Promise<void>;
+  deleteKnowledgeDoc: (id: string) => Promise<void>;
 }
 
 const emptyWorkspace = {
@@ -101,6 +109,8 @@ const emptyWorkspace = {
   tailoredResumeOrder: [] as string[],
   interviewSessions: {} as Record<string, InterviewSession>,
   interviewSessionOrder: [] as string[],
+  knowledgeDocs: {} as Record<string, KnowledgeDoc>,
+  knowledgeDocOrder: [] as string[],
 };
 
       export const useJobOSStore = create<JobOSState>()((set, get) => ({
@@ -141,6 +151,8 @@ const emptyWorkspace = {
                 tailoredResumeOrder: data.tailoredResumeOrder ?? [],
                 interviewSessions: data.interviewSessions ?? {},
                 interviewSessionOrder: data.interviewSessionOrder ?? [],
+                knowledgeDocs: data.knowledgeDocs ?? {},
+                knowledgeDocOrder: data.knowledgeDocOrder ?? [],
                 hasBootstrapped: true,
                 isLoading: false,
               });
@@ -511,5 +523,48 @@ const emptyWorkspace = {
         await fetch(`/api/interview/sessions?id=${encodeURIComponent(sessionId)}`, {
           method: "DELETE",
         });
+      },
+
+      addKnowledgeDoc: async (input) => {
+        const res = await fetch("/api/knowledge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        if (!res.ok) return null;
+        const { doc } = (await res.json()) as { doc: KnowledgeDoc };
+        set((state) => ({
+          knowledgeDocs: { ...state.knowledgeDocs, [doc.id]: doc },
+          knowledgeDocOrder: [doc.id, ...state.knowledgeDocOrder],
+        }));
+        return doc.id;
+      },
+
+      updateKnowledgeDoc: async (id, patch) => {
+        const prev = get().knowledgeDocs[id];
+        if (!prev) return;
+        set((state) => ({
+          knowledgeDocs: {
+            ...state.knowledgeDocs,
+            [id]: { ...prev, ...patch, updatedAt: new Date().toISOString() },
+          },
+        }));
+        await fetch(`/api/knowledge/${id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(patch),
+        });
+      },
+
+      deleteKnowledgeDoc: async (id) => {
+        set((state) => {
+          const next = { ...state.knowledgeDocs };
+          delete next[id];
+          return {
+            knowledgeDocs: next,
+            knowledgeDocOrder: state.knowledgeDocOrder.filter((k) => k !== id),
+          };
+        });
+        await fetch(`/api/knowledge/${id}`, { method: "DELETE" });
       },
     }));

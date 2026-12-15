@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Kanban, Plus, Search, Table2 } from "lucide-react";
+import { EmailWriterModal } from "@/components/jobs/EmailWriterModal";
 import { JOB_COLUMNS, KanbanBoard } from "@/components/jobs/KanbanBoard";
 import { JobsTable } from "@/components/jobs/JobsTable";
 import { JobModal } from "@/components/jobs/JobModal";
@@ -28,6 +29,7 @@ export default function JobsPage() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [editingJob, setEditingJob] = useState<JobApplication | null>(null);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [emailModalJobId, setEmailModalJobId] = useState<string | null>(null);
 
   const allJobs = useMemo(
     () => jobOrder.map((id) => jobs[id]).filter(Boolean),
@@ -203,11 +205,22 @@ export default function JobsPage() {
           linkedResumes={selectedLinkedResumes}
           onClose={() => setSelectedJobId(null)}
           onEdit={() => setEditingJob(selectedJob)}
+          onWriteEmail={() => setEmailModalJobId(selectedJob.id)}
           onDelete={async () => {
             const id = selectedJob.id;
             setSelectedJobId(null);
             await deleteJob(id);
           }}
+        />
+      )}
+
+      {/* AI Email Writer Modal */}
+      {emailModalJobId && (
+        <EmailWriterModal
+          jobs={allJobs}
+          contacts={contactOrder.map((id) => contacts[id]).filter(Boolean)}
+          initialJobId={emailModalJobId}
+          onClose={() => setEmailModalJobId(null)}
         />
       )}
     </div>
