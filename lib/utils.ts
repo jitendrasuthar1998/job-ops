@@ -83,3 +83,27 @@ export function sanitizeResumeText(text: string): string {
   return text.replace(/\\([$%&#])/g, "$1");
 }
 
+/**
+ * Converts a raw email or domain/URL string into a valid href for PDF/web links.
+ */
+export function toResumeHref(
+  raw: string | null | undefined,
+  kind?: "email" | "url"
+): string | null {
+  const val = sanitizeResumeText(raw ?? "").trim();
+  if (!val) return null;
+  if (kind === "email" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
+    return `mailto:${val}`;
+  }
+  if (/^https?:\/\//i.test(val)) {
+    return val;
+  }
+  if (
+    kind === "url" ||
+    /^(www\.|[a-z0-9-]+\.[a-z]{2,})(\/|$)/i.test(val)
+  ) {
+    return `https://${val}`;
+  }
+  return null;
+}
+

@@ -19,6 +19,7 @@ import {
   PanelRightOpen,
   Printer,
   Save,
+  Sparkles,
   Underline,
   ZoomIn,
   ZoomOut,
@@ -258,6 +259,7 @@ interface EditorToolbarProps {
   zoom: number;
   onZoomChange: (nextZoom: number) => void;
   onExportPdf: () => void;
+  onOpenAiImport: () => void;
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
 }
@@ -272,6 +274,7 @@ export function EditorToolbar({
   zoom,
   onZoomChange,
   onExportPdf,
+  onOpenAiImport,
   isSidebarOpen,
   onToggleSidebar,
 }: EditorToolbarProps) {
@@ -683,6 +686,16 @@ export function EditorToolbar({
               <ZoomIn className="h-3.5 w-3.5" />
             </button>
           </div>
+
+          <button
+            type="button"
+            onClick={onOpenAiImport}
+            title="Paste any resume text and auto-fill this template with AI"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 px-2.5 py-1.5 text-xs font-semibold text-indigo-300 transition-colors"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            AI Import
+          </button>
 
           <button
             type="button"

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useReactToPrint } from "react-to-print";
 import { ArrowLeft } from "lucide-react";
+import { AiImportModal } from "@/components/resumes/AiImportModal";
 import { AtsSidebar } from "@/components/resumes/AtsSidebar";
 import { EditorToolbar } from "@/components/resumes/EditorToolbar";
 import { ResumeA4Canvas } from "@/components/resumes/ResumeA4Canvas";
@@ -37,6 +38,7 @@ export default function ResumeEditorPage() {
   } | null>(null);
   const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [aiImportOpen, setAiImportOpen] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "unsaved" | "saving">(
     "saved"
   );
@@ -176,6 +178,7 @@ export default function ResumeEditorPage() {
         zoom={zoom}
         onZoomChange={setZoom}
         onExportPdf={() => handlePrint()}
+        onOpenAiImport={() => setAiImportOpen(true)}
         isSidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
       />
@@ -207,6 +210,24 @@ export default function ResumeEditorPage() {
           />
         )}
       </div>
+
+      {aiImportOpen && (
+        <AiImportModal
+          linkedJobJd={linkedJob?.jdText}
+          onClose={() => setAiImportOpen(false)}
+          onApplyParsedContent={async (parsed) => {
+            const merged: ResumeContent = {
+              ...parsed,
+              style: draftContent.style,
+              sectionOrder: draftContent.sectionOrder,
+              sectionTitles: draftContent.sectionTitles,
+              hiddenSections: draftContent.hiddenSections,
+            };
+            setDraftState({ id: resumeId, content: merged });
+            await persistToDatabase(merged);
+          }}
+        />
+      )}
     </div>
   );
 }

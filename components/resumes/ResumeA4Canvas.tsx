@@ -35,6 +35,7 @@ import {
   formatResumeDateRange,
   generateId,
   sanitizeResumeText,
+  toResumeHref,
 } from "@/lib/utils";
 import {
   ResumeBullet,
@@ -596,16 +597,42 @@ function SortableProjectBlock({
             className="font-bold text-zinc-900"
           />
         </div>
-        <div className="ml-auto shrink-0 whitespace-nowrap text-right">
-          <EditableText
-            singleLine
-            inline
-            value={item.techStack}
-            onChange={(techStack) => onUpdate({ ...item, techStack })}
-            placeholder="Tech Stack"
-            className="text-right text-[11px] italic text-zinc-600"
-          />
+        <div
+          className={`ml-auto shrink-0 whitespace-nowrap text-right text-[10.5px] text-zinc-600 ${
+            !item.url.trim() ? "print:hidden" : ""
+          }`}
+        >
+          <span className="print:hidden">
+            <EditableText
+              singleLine
+              inline
+              value={item.url}
+              onChange={(url) => onUpdate({ ...item, url })}
+              placeholder="github.com/... (link)"
+              className="text-right text-[10.5px] text-zinc-500"
+            />
+          </span>
+          {item.url.trim() && (
+            <a
+              href={toResumeHref(item.url, "url") ?? "#"}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden print:inline underline underline-offset-2 text-zinc-700"
+            >
+              {sanitizeResumeText(item.url).trim()}
+            </a>
+          )}
         </div>
+      </div>
+
+      <div className="mb-0.5">
+        <EditableText
+          singleLine
+          value={item.techStack}
+          onChange={(techStack) => onUpdate({ ...item, techStack })}
+          placeholder="Tech Stack (e.g. TypeScript, Next.js)"
+          className="text-[11px] italic text-zinc-600"
+        />
       </div>
 
       {bulkEditing ? (
@@ -1296,17 +1323,47 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
           >
             {(
               [
-                content.header.phone,
-                content.header.email,
-                content.header.location,
-                content.header.linkedin,
-                content.header.github,
-                content.header.website,
-              ] as string[]
+                { val: content.header.phone, kind: undefined },
+                { val: content.header.email, kind: "email" as const },
+                { val: content.header.location, kind: undefined },
+                { val: content.header.linkedin, kind: "url" as const },
+                { val: content.header.github, kind: "url" as const },
+                { val: content.header.website, kind: "url" as const },
+              ] as Array<{ val: string; kind: "email" | "url" | undefined }>
             )
-              .map((v) => sanitizeResumeText(v).trim())
-              .filter(Boolean)
-              .join(" | ")}
+              .map((item) => ({
+                val: sanitizeResumeText(item.val).trim(),
+                kind: item.kind,
+              }))
+              .filter((item) => Boolean(item.val))
+              .map((item, idx, arr) => {
+                const href = item.kind
+                  ? toResumeHref(item.val, item.kind)
+                  : null;
+                return (
+                  <React.Fragment key={`${idx}-${item.val}`}>
+                    {href ? (
+                      <a
+                        href={href}
+                        target={item.kind === "email" ? undefined : "_blank"}
+                        rel={
+                          item.kind === "email"
+                            ? undefined
+                            : "noopener noreferrer"
+                        }
+                        className="underline underline-offset-2 text-zinc-700"
+                      >
+                        {item.val}
+                      </a>
+                    ) : (
+                      <span>{item.val}</span>
+                    )}
+                    {idx < arr.length - 1 && (
+                      <span className="mx-2 text-zinc-400"> | </span>
+                    )}
+                  </React.Fragment>
+                );
+              })}
           </p>
         </header>
 
