@@ -79,6 +79,31 @@ export interface ResumeEducationItem {
   details: string;
 }
 
+export type ResumeSectionId =
+  | "summary"
+  | "experience"
+  | "projects"
+  | "skills"
+  | "education";
+
+export type ResumeFontSize = "compact" | "normal" | "large";
+export type ResumeLineSpacing = "tight" | "normal" | "relaxed";
+export type ResumeTemplate =
+  | "modern"
+  | "classic"
+  | "executive"
+  | "minimal"
+  | "tech_pro";
+
+export interface ResumeStyle {
+  template: ResumeTemplate;
+  fontSize: ResumeFontSize;
+  lineSpacing: ResumeLineSpacing;
+  accentColor: string;
+  subHeadingColor?: string;
+  textColor?: string;
+}
+
 export interface ResumeContent {
   header: ResumeHeader;
   summary: string;
@@ -86,6 +111,10 @@ export interface ResumeContent {
   projects: ResumeProjectItem[];
   skills: ResumeSkillCategory[];
   education: ResumeEducationItem[];
+  sectionOrder?: ResumeSectionId[];
+  sectionTitles?: Partial<Record<ResumeSectionId, string>>;
+  hiddenSections?: ResumeSectionId[];
+  style?: ResumeStyle;
 }
 
 export interface BaseResume {
@@ -134,11 +163,24 @@ export interface Contact {
   updatedAt: string;
 }
 
+export interface SpeechMetrics {
+  durationSeconds: number;
+  wordCount: number;
+  wpm: number;
+  pauseCount: number;
+  longestPauseSec: number;
+  fillerCount: number;
+  fillerWords: Record<string, number>;
+}
+
 export interface AnswerEvaluation {
   score: number;
   strengths: string[];
   gaps: string[];
   improvementHint: string;
+  grammarIssues?: string[];
+  idealAnswer?: string;
+  speechMetrics?: SpeechMetrics;
 }
 
 export interface InterviewTurn {

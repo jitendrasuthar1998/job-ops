@@ -1,18 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useReactToPrint } from "react-to-print";
-import {
-  ArrowLeft,
-  Check,
-  Loader2,
-  PanelRightClose,
-  PanelRightOpen,
-  Printer,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { AtsSidebar } from "@/components/resumes/AtsSidebar";
+import { EditorToolbar } from "@/components/resumes/EditorToolbar";
 import { ResumeA4Canvas } from "@/components/resumes/ResumeA4Canvas";
 import { analyzeResumeAgainstJD } from "@/lib/atsAnalyzer";
 import { useJobOSStore } from "@/store/useJobOSStore";
@@ -37,17 +31,24 @@ export default function ResumeEditorPage() {
   const base = !tailored ? baseResumes[resumeId] ?? null : null;
   const activeResume = tailored ?? base;
 
+  const [draftState, setDraftState] = useState<{
+    id: string;
+    content: ResumeContent;
+  } | null>(null);
   const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [saveState, setSaveState] = useState<"saved" | "saving">("saved");
+  const [saveState, setSaveState] = useState<"saved" | "unsaved" | "saving">(
+    "saved"
+  );
+  const [zoom, setZoom] = useState(100);
 
   const canvasRef = useRef<HTMLDivElement>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const handlePrint = useReactToPrint({
-    contentRef: canvasRef,
-    documentTitle: activeResume?.title ?? "Resume",
-  });
+  const draftContent =
+    draftState && draftState.id === resumeId
+      ? draftState.content
+      : activeResume?.content ?? null;
 
   const linkedJob = useMemo(() => {
     if (tailored) return jobs[tailored.jobId] ?? null;
@@ -61,7 +62,7 @@ export default function ResumeEditorPage() {
   );
 
   const atsAnalysis = useMemo(() => {
-    if (!activeResume) {
+    if (!draftContent) {
       return {
         score: 0,
         matchedKeywords: [],
@@ -69,19 +70,72 @@ export default function ResumeEditorPage() {
         totalKeywords: 0,
       };
     }
-    return analyzeResumeAgainstJD(
-      activeResume.content,
-      linkedJob?.jdText ?? ""
-    );
-  }, [activeResume, linkedJob]);
+    return analyzeResumeAgainstJD(draftContent, linkedJob?.jdText ?? "");
+  }, [draftContent, linkedJob]);
+
+  const persistToDatabase = useCallback(
+    async (contentToSave: ResumeContent) => {
+      if (!activeResume) return;
+      if (saveTimerRef.current) {
+        clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      setSaveState("saving");
+      const score = tailored
+        ? analyzeResumeAgainstJD(contentToSave, linkedJob?.jdText ?? "").score
+        : 0;
+
+      if (tailored) {
+        syncAtsScore(tailored.id, score);
+        await updateTailoredResumeContent(tailored.id, contentToSave, score);
+      } else if (base) {
+        await updateBaseResume(base.id, { content: contentToSave });
+      }
+      setSaveState("saved");
+    },
+    [
+      activeResume,
+      tailored,
+      base,
+      linkedJob,
+      syncAtsScore,
+      updateTailoredResumeContent,
+      updateBaseResume,
+    ]
+  );
+
+  // Ctrl+S / Cmd+S shortcut to save immediately
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        if (draftContent) {
+          void persistToDatabase(draftContent);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [draftContent, persistToDatabase]);
 
   useEffect(() => {
     return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
     };
   }, []);
 
-  if (!activeResume) {
+  const handlePrint = useReactToPrint({
+    contentRef: canvasRef,
+    documentTitle: `${(
+      draftContent?.header.fullName ||
+      activeResume?.title ||
+      "Resume"
+    )
+      .trim()
+      .replace(/\s+/g, "_")}_Resume`,
+  });
+
+  if (!activeResume || !draftContent) {
     return (
       <div className="p-8 max-w-2xl mx-auto text-center space-y-4">
         <p className="text-slate-300 text-sm">Resume not found.</p>
@@ -97,96 +151,51 @@ export default function ResumeEditorPage() {
   }
 
   function handleContentChange(nextContent: ResumeContent) {
-    setSaveState("saving");
-    const nextScore = tailored
-      ? analyzeResumeAgainstJD(nextContent, linkedJob?.jdText ?? "").score
-      : 0;
+    // 1. Update local React state synchronously so typing is 100% instant & never drops keys
+    setDraftState({ id: resumeId, content: nextContent });
+    setSaveState("unsaved");
 
-    if (tailored) {
-      syncAtsScore(tailored.id, nextScore);
-    }
-
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(async () => {
-      if (tailored) {
-        await updateTailoredResumeContent(tailored.id, nextContent, nextScore);
-      } else if (base) {
-        await updateBaseResume(base.id, { content: nextContent });
-      }
-      setSaveState("saved");
-    }, 650);
+    // 2. Only persist to PostgreSQL after 2.5s of idle time (or on Ctrl+S / Save click)
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(() => {
+      void persistToDatabase(nextContent);
+    }, 2500);
   }
 
   return (
     <div className="h-[calc(100vh-3.5rem)] lg:h-screen flex flex-col bg-slate-950">
-      {/* Top Toolbar */}
-      <header className="h-14 shrink-0 border-b border-slate-800 bg-slate-900/95 px-4 flex items-center justify-between gap-4 print:hidden">
-        <div className="flex items-center gap-3 min-w-0">
-          <Link
-            href="/resumes"
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800"
-            title="Back to Resume Hub"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="min-w-0">
-            <h1 className="text-sm font-semibold text-white truncate">
-              {activeResume.title}
-            </h1>
-            <p className="text-[11px] text-slate-400">
-              {tailored ? "Tailored Resume" : "Master Template"} · Direct A4
-              Inline Editor
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0">
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-400 mr-1">
-            {saveState === "saving" ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-400" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Check className="h-3.5 w-3.5 text-emerald-400" />
-                Saved
-              </>
-            )}
-          </span>
-
-          <button
-            type="button"
-            onClick={() => handlePrint()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            Export PDF
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSidebarOpen((v) => !v)}
-            className="p-2 rounded-lg border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800"
-            title={sidebarOpen ? "Hide ATS Sidebar" : "Show ATS Sidebar"}
-          >
-            {sidebarOpen ? (
-              <PanelRightClose className="h-4 w-4" />
-            ) : (
-              <PanelRightOpen className="h-4 w-4" />
-            )}
-          </button>
-        </div>
-      </header>
+      <EditorToolbar
+        title={activeResume.title}
+        isTailored={Boolean(tailored)}
+        saveState={saveState}
+        onSaveNow={() => {
+          if (draftContent) void persistToDatabase(draftContent);
+        }}
+        content={draftContent}
+        onChangeContent={handleContentChange}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        onExportPdf={() => handlePrint()}
+        isSidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+      />
 
       {/* Editor Workspace + Collapsible ATS Sidebar */}
       <div className="flex-1 flex min-h-0 overflow-hidden">
-        <div className="flex-1 overflow-y-auto bg-slate-900/50 p-6 lg:p-10 print:p-0 print:bg-white">
-          <ResumeA4Canvas
-            ref={canvasRef}
-            content={activeResume.content}
-            onChange={handleContentChange}
-          />
+        <div className="flex-1 overflow-auto bg-slate-900/50 p-6 lg:p-10 print:p-0 print:bg-white">
+          <div
+            style={{
+              transform: `scale(${zoom / 100})`,
+              transformOrigin: "top center",
+            }}
+            className="print:transform-none transition-transform duration-150"
+          >
+            <ResumeA4Canvas
+              ref={canvasRef}
+              content={draftContent}
+              onChange={handleContentChange}
+            />
+          </div>
         </div>
 
         {sidebarOpen && (
@@ -201,4 +210,3 @@ export default function ResumeEditorPage() {
     </div>
   );
 }
-

@@ -12,6 +12,8 @@ import {
   LogOut,
   Menu,
   MessageSquareCode,
+  PanelLeftClose,
+  PanelLeftOpen,
   Users,
   X,
 } from "lucide-react";
@@ -39,6 +41,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const logout = useJobOSStore((s) => s.logout);
 
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   useEffect(() => {
     if (!hasBootstrapped) {
@@ -103,76 +106,109 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Left Sidebar */}
       <aside
         className={cn(
-          "fixed lg:sticky top-0 left-0 z-40 h-screen w-64 shrink-0 border-r border-slate-800 bg-slate-900 flex flex-col transition-transform duration-200 print:hidden",
+          "fixed lg:sticky top-0 left-0 z-40 h-screen shrink-0 border-r border-slate-800 bg-slate-900 flex flex-col transition-all duration-200 print:hidden",
+          collapsed ? "lg:w-16 w-64" : "w-64",
           mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        <div className="h-16 px-5 border-b border-slate-800 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <Briefcase className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="font-bold text-sm tracking-tight text-white">
-              Job Search OS
-            </div>
-            <div className="text-[11px] text-slate-400">
-              Career Command Center
-            </div>
-          </div>
-        </div>
-
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
+              <div
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-indigo-600/15 text-indigo-300 border border-indigo-500/30"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/70"
+                  "h-16 border-b border-slate-800 flex items-center",
+                  collapsed ? "lg:justify-center px-3 justify-between" : "px-4 justify-between"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
-        </nav>
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+                    <Briefcase className="h-5 w-5" />
+                  </div>
+                  {!collapsed && (
+                    <div className="min-w-0">
+                      <div className="font-bold text-sm tracking-tight text-white truncate">
+                        Job Search OS
+                      </div>
+                      <div className="text-[11px] text-slate-400 truncate">
+                        Career Command Center
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setCollapsed((v) => !v)}
+                  title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                >
+                  {collapsed ? (
+                    <PanelLeftOpen className="h-4 w-4" />
+                  ) : (
+                    <PanelLeftClose className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
 
-        <div className="p-3 border-t border-slate-800">
-          <div className="rounded-xl bg-slate-950/70 border border-slate-800 p-3 flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-slate-200 truncate">
-                {user.name}
-              </p>
-              <p className="text-[11px] text-slate-400 truncate">{user.email}</p>
+              <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
+                {NAV_ITEMS.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      title={collapsed ? item.label : undefined}
+                      onClick={() => setMobileOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        collapsed && "lg:justify-center lg:px-2",
+                        active
+                          ? "bg-indigo-600/15 text-indigo-300 border border-indigo-500/30"
+                          : "text-slate-400 hover:text-slate-100 hover:bg-slate-800/70"
+                      )}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" />
+                      {!collapsed && <span>{item.label}</span>}
+                    </Link>
+                  );
+                })}
+              </nav>
+
+              <div className="p-3 border-t border-slate-800">
+                  <div
+                    className={cn(
+                      "rounded-xl bg-slate-950/70 border border-slate-800 p-2.5 flex items-center gap-2",
+                      collapsed ? "lg:justify-center" : "justify-between"
+                    )}
+                  >
+                    {!collapsed && (
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-slate-200 truncate">
+                          {user.name}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {user.email}
+                        </p>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleLogout}
+                      title="Sign out"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors"
+                    >
+                      <LogOut className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </aside>
+
+              {/* Main Content */}
+              <main className="flex-1 min-w-0 pt-14 lg:pt-0 print:pt-0">
+                {children}
+              </main>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Sign out"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main Content */}
-      <main className="flex-1 min-w-0 pt-14 lg:pt-0 print:pt-0">
-        {children}
-      </main>
-    </div>
-  );
+            );
 }
 

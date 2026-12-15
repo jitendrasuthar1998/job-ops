@@ -33,3 +33,53 @@ export function cn(...classes: Array<string | false | null | undefined>): string
   return classes.filter(Boolean).join(" ");
 }
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/**
+ * Converts "YYYY-MM" (e.g. "2023-01") into ATS-friendly "Jan 2023".
+ * Leaves "Present", "March 2025", or "2024" unchanged.
+ */
+export function formatResumeDate(raw: string | null | undefined): string {
+  const val = (raw ?? "").trim();
+  if (!val) return "";
+  const match = /^(\d{4})-(\d{1,2})$/.exec(val);
+  if (!match) return val;
+  const year = match[1];
+  const monthIdx = Number(match[2]) - 1;
+  if (monthIdx < 0 || monthIdx > 11) return val;
+  return `${SHORT_MONTHS[monthIdx]} ${year}`;
+}
+
+/**
+ * Formats a start/end date pair as a single inline string with an en-dash.
+ */
+export function formatResumeDateRange(
+  start: string | null | undefined,
+  end: string | null | undefined
+): string {
+  const s = formatResumeDate(start);
+  const e = formatResumeDate(end);
+  if (s && e) return `${s} – ${e}`;
+  return s || e;
+}
+
+/**
+ * Strips stray Markdown/LaTeX escape backslashes before $, %, &, #
+ */
+export function sanitizeResumeText(text: string): string {
+  return text.replace(/\\([$%&#])/g, "$1");
+}
+
