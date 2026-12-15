@@ -179,13 +179,13 @@ function SortableSectionWrapper({
 
       <div
         className={`print:break-after-avoid ${template === "tech_pro"
-            ? "mb-1"
-            : `mb-1.5 border-b pb-0.5 ${template === "classic"
-              ? "border-zinc-800"
-              : template === "minimal"
-                ? "border-zinc-400"
-                : ""
-            }`
+          ? "mb-1"
+          : `mb-1.5 border-b pb-0.5 ${template === "classic"
+            ? "border-zinc-800"
+            : template === "minimal"
+              ? "border-zinc-400"
+              : ""
+          }`
           }`}
         style={
           template === "modern" || template === "executive"
@@ -232,6 +232,7 @@ function BulkBulletsEditor({
   const [draft, setDraft] = useState(() =>
     bullets.map((b) => b.text).join("\n")
   );
+
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   React.useEffect(() => {
@@ -386,29 +387,21 @@ function SortableExperienceBlock({
             className="font-bold text-zinc-900"
           />
         </div>
-        <div className="ml-auto inline-flex items-baseline justify-end gap-1 shrink-0 whitespace-nowrap text-right text-[11px] text-zinc-600">
-          <span className="print:hidden inline-flex items-baseline gap-1">
-            <EditableText
-              singleLine
-              inline
-              value={item.startDate}
-              onChange={(startDate) => onUpdate({ ...item, startDate })}
-              placeholder="2023-01"
-              className="text-zinc-600"
-            />
-            <span>–</span>
-            <EditableText
-              singleLine
-              inline
-              value={item.endDate}
-              onChange={(endDate) => onUpdate({ ...item, endDate })}
-              placeholder="Present"
-              className="text-zinc-600"
-            />
-          </span>
-          <span className="hidden print:inline text-zinc-600">
-            {formatResumeDateRange(item.startDate, item.endDate)}
-          </span>
+        <div className="ml-auto shrink-0 whitespace-nowrap text-right text-[11px] text-zinc-600">
+          <EditableText
+            singleLine
+            inline
+            value={
+              item.endDate
+                ? formatResumeDateRange(item.startDate, item.endDate)
+                : item.startDate
+            }
+            onChange={(duration) =>
+              onUpdate({ ...item, startDate: duration, endDate: "" })
+            }
+            placeholder="Jan 2023 – Present"
+            className="text-right text-zinc-600"
+          />
         </div>
       </div>
 
@@ -598,9 +591,8 @@ function SortableProjectBlock({
           />
         </div>
         <div
-          className={`ml-auto shrink-0 whitespace-nowrap text-right text-[10.5px] text-zinc-600 ${
-            !item.url.trim() ? "print:hidden" : ""
-          }`}
+          className={`ml-auto shrink-0 whitespace-nowrap text-right text-[10.5px] text-zinc-600 ${!item.url.trim() ? "print:hidden" : ""
+            }`}
         >
           <span className="print:hidden">
             <EditableText
@@ -1242,10 +1234,10 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
             }
             placeholder="Your Full Name"
             className={`font-bold tracking-tight text-zinc-900 ${isClassic
-                ? "text-[22pt] text-center"
-                : isTechPro
-                  ? "text-[23pt]"
-                  : "text-[20pt]"
+              ? "text-[22pt] text-center"
+              : isTechPro
+                ? "text-[23pt]"
+                : "text-[20pt]"
               }`}
           />
           <EditableText
@@ -1273,7 +1265,7 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
 
           {/* Interactive Contact Row (Screen) */}
           <div
-                    className={`print:hidden mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] text-zinc-600 ${isClassic ? "justify-center" : ""
+            className={`print:hidden mt-2 flex flex-wrap break-keep items-center gap-x-2.5 gap-y-1 text-[10.5px] text-zinc-600 ${isClassic ? "justify-center" : ""
               }`}
           >
             {(
@@ -1309,7 +1301,7 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
                     className="text-zinc-600"
                   />
                   {idx < arr.length - 1 && (
-                            <span className="text-zinc-300 select-none">|</span>
+                    <span className="text-zinc-300 select-none">|</span>
                   )}
                 </div>
               );
@@ -1351,7 +1343,7 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
                             ? undefined
                             : "noopener noreferrer"
                         }
-                        className="underline underline-offset-2 text-zinc-700"
+                        className="text-zinc-700"
                       >
                         {item.val}
                       </a>

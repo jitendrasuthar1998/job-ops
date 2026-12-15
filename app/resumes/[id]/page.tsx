@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useReactToPrint } from "react-to-print";
 import { ArrowLeft } from "lucide-react";
 import { AiImportModal } from "@/components/resumes/AiImportModal";
+import { AiTailorModal } from "@/components/resumes/AiTailorModal";
 import { AtsSidebar } from "@/components/resumes/AtsSidebar";
 import { EditorToolbar } from "@/components/resumes/EditorToolbar";
 import { ResumeA4Canvas } from "@/components/resumes/ResumeA4Canvas";
@@ -39,6 +40,7 @@ export default function ResumeEditorPage() {
   const [previewJobId, setPreviewJobId] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [aiImportOpen, setAiImportOpen] = useState(false);
+  const [aiTailorOpen, setAiTailorOpen] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "unsaved" | "saving">(
     "saved"
   );
@@ -70,6 +72,7 @@ export default function ResumeEditorPage() {
         matchedKeywords: [],
         missingKeywords: [],
         totalKeywords: 0,
+        keywordDetails: [],
       };
     }
     return analyzeResumeAgainstJD(draftContent, linkedJob?.jdText ?? "");
@@ -207,9 +210,25 @@ export default function ResumeEditorPage() {
             linkedJob={linkedJob}
             availableJobs={allJobs}
             onSelectPreviewJob={(id) => setPreviewJobId(id)}
+            onOpenAiTailor={() => setAiTailorOpen(true)}
           />
         )}
       </div>
+
+      {aiTailorOpen && (
+        <AiTailorModal
+          currentContent={draftContent}
+          initialJdText={linkedJob?.jdText ?? ""}
+          jobLabel={
+            linkedJob ? `${linkedJob.company} — ${linkedJob.role}` : undefined
+          }
+          onClose={() => setAiTailorOpen(false)}
+          onApplyTailored={async (nextContent) => {
+            setDraftState({ id: resumeId, content: nextContent });
+            await persistToDatabase(nextContent);
+          }}
+        />
+      )}
 
       {aiImportOpen && (
         <AiImportModal
