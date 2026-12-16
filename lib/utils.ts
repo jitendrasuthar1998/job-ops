@@ -77,33 +77,64 @@ export function formatResumeDateRange(
 }
 
 /**
- * Strips stray Markdown/LaTeX escape backslashes before $, %, &, #
+ * Strips stray Markdown/LaTeX escape backslashes and normalizes corrupted/non-ASCII
+ * characters (smart quotes, non-breaking hyphens, replacement chars, zero-width chars)
+ * into clean standard ASCII equivalents for ATS & LinkedIn PDF compatibility.
  */
 export function sanitizeResumeText(text: string): string {
-  return text.replace(/\\([$%&#])/g, "$1");
+  return text
+    .replace(/\\([$%&#])/g, "$1")
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2010\u2011\u2012\u2212]/g, "-")
+    .replace(/\u00A0/g, " ")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\uFFFD/g, "");
 }
 
 /**
- * Converts a raw email or domain/URL string into a valid href for PDF/web links.
+ * Normalizes a URL/domain string (replacing any special/corrupted dashes with ASCII `-`)
+ * and returns a validated https:// or mailto: href, or null if invalid.
  */
 export function toResumeHref(
   raw: string | null | undefined,
   kind?: "email" | "url"
 ): string | null {
-  const val = sanitizeResumeText(raw ?? "").trim();
-  if (!val) return null;
-  if (kind === "email" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val)) {
-    return `mailto:${val}`;
+  const cleaned = sanitizeResumeText(raw ?? "")
+    .replace(/[\u2010-\u2015\u2212\uFFFD]/g, "-")
+    .replace(/\s+/g, "")
+    .trim();
+
+  if (!cleaned) return null;
+
+  if (kind === "email" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+    return `mailto:${cleaned}`;
   }
-  if (/^https?:\/\//i.test(val)) {
-    return val;
+
+  const candidate = /^https?:\/\//i.test(cleaned)
+    ? cleaned
+        : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(cleaned)
+    ? `https://${cleaned}`
+    : null;
+
+  if (!candidate) return null;
+
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return null;
+    }
+    return parsed.toString();
+  } catch {
+    return null;
   }
-  if (
-    kind === "url" ||
-    /^(www\.|[a-z0-9-]+\.[a-z]{2,})(\/|$)/i.test(val)
-  ) {
-    return `https://${val}`;
-  }
-  return null;
+}
+
+export function sanitizeResumeUrl(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  return trimmed
+    .replace(/[\u2010-\u2015\u2212\uFFFD]/g, "-")
+    .replace(/[\u200B-\u200D\uFEFF\u00A0]/g, "");
 }
 

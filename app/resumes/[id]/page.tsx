@@ -11,6 +11,7 @@ import { AtsSidebar } from "@/components/resumes/AtsSidebar";
 import { EditorToolbar } from "@/components/resumes/EditorToolbar";
 import { ResumeA4Canvas } from "@/components/resumes/ResumeA4Canvas";
 import { analyzeResumeAgainstJD } from "@/lib/atsAnalyzer";
+import { downloadResumePdf } from "@/lib/pdfExport";
 import { useJobOSStore } from "@/store/useJobOSStore";
 import { ResumeContent } from "@/types/job-os";
 
@@ -41,6 +42,7 @@ export default function ResumeEditorPage() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [aiImportOpen, setAiImportOpen] = useState(false);
   const [aiTailorOpen, setAiTailorOpen] = useState(false);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "unsaved" | "saving">(
     "saved"
   );
@@ -183,6 +185,16 @@ export default function ResumeEditorPage() {
         onChangeContent={handleContentChange}
         zoom={zoom}
         onZoomChange={setZoom}
+        onDownloadPdf={async () => {
+          if (!draftContent) return;
+          setDownloadingPdf(true);
+          try {
+            await downloadResumePdf(draftContent, defaultExportName);
+          } finally {
+            setDownloadingPdf(false);
+          }
+        }}
+        downloadingPdf={downloadingPdf}
         onExportPdf={() => handlePrint()}
         onOpenAiImport={() => setAiImportOpen(true)}
         isSidebarOpen={sidebarOpen}

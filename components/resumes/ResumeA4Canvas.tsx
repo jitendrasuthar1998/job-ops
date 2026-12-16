@@ -1,6 +1,6 @@
 "use client";
 
-import React, { forwardRef, useState } from "react";
+import React, { forwardRef, useEffect, useState } from "react";
 import {
   DndContext,
   DragEndEvent,
@@ -336,6 +336,12 @@ function SortableExperienceBlock({
   const [bulkEditing, setBulkEditing] = useState(false);
   const [focusBulletId, setFocusBulletId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!focusBulletId) return;
+    const id = requestAnimationFrame(() => setFocusBulletId(null));
+    return () => cancelAnimationFrame(id);
+  }, [focusBulletId]);
+
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -604,22 +610,31 @@ function SortableProjectBlock({
               className="text-right text-[10.5px] text-zinc-500"
             />
           </span>
-          {item.url.trim() && (
-            <a
-              href={toResumeHref(item.url, "url") ?? "#"}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden print:inline underline underline-offset-2 text-zinc-700"
-            >
-              {sanitizeResumeText(item.url).trim()}
-            </a>
-          )}
+          {(() => {
+            const href = toResumeHref(item.url, "url");
+            const displayUrl = sanitizeResumeText(item.url)
+              .replace(/[\u2010-\u2015\u2212\uFFFD]/g, "-")
+              .trim();
+            if (!displayUrl) return null;
+            return href ? (
+              <a
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden print:inline underline underline-offset-2 text-zinc-700"
+              >
+                {displayUrl}
+              </a>
+            ) : (
+              <span className="hidden print:inline text-zinc-700">
+                {displayUrl}
+              </span>
+            );
+          })()}
         </div>
       </div>
-
-      <div className="mb-0.5">
+      <div className="mb-0.5 min-w-0">
         <EditableText
-          singleLine
           value={item.techStack}
           onChange={(techStack) => onUpdate({ ...item, techStack })}
           placeholder="Tech Stack (e.g. TypeScript, Next.js)"
@@ -1027,18 +1042,20 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
                   key={sk.id}
                   className="group/skill space-y-0.5 break-inside-avoid"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <EditableText
-                      singleLine
-                      value={sk.category}
-                      onChange={(category) => {
-                        const next = [...content.skills];
-                        next[idx] = { ...sk, category };
-                        onChange({ ...content, skills: next });
-                      }}
-                      placeholder="Skill Category"
-                      className="font-semibold text-zinc-900"
-                    />
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex-1 min-w-0">
+                      <EditableText
+                        singleLine
+                        value={sk.category}
+                        onChange={(category) => {
+                          const next = [...content.skills];
+                          next[idx] = { ...sk, category };
+                          onChange({ ...content, skills: next });
+                        }}
+                        placeholder="Skill Category"
+                        className="font-semibold text-zinc-900"
+                      />
+                    </div>
                     <button
                       type="button"
                       onClick={() =>
@@ -1053,21 +1070,23 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
                       <Trash2 className="h-3 w-3" />
                     </button>
                   </div>
-                  <EditableText
-                    value={sk.items.join(", ")}
-                    onChange={(val) => {
-                      const next = [...content.skills];
-                      next[idx] = {
-                        ...sk,
-                        items: val
-                          .split(",")
-                          .map((s) => s.trimStart()),
-                      };
-                      onChange({ ...content, skills: next });
-                    }}
-                    placeholder="Comma-separated skills..."
-                    className="text-inherit"
-                  />
+                  <div className="min-w-0">
+                    <EditableText
+                      value={sk.items.join(", ")}
+                      onChange={(val) => {
+                        const next = [...content.skills];
+                        next[idx] = {
+                          ...sk,
+                          items: val
+                            .split(",")
+                            .map((s) => s.trimStart()),
+                        };
+                        onChange({ ...content, skills: next });
+                      }}
+                      placeholder="Comma-separated skills..."
+                      className="text-inherit"
+                    />
+                  </div>
                 </div>
               ))}
             </div>
@@ -1316,22 +1335,22 @@ export const ResumeA4Canvas = forwardRef<HTMLDivElement, ResumeA4CanvasProps>(
             {(
               [
                 content.header.phone,
-            content.header.email,
-            content.header.location,
-            content.header.linkedin,
-            content.header.github,
-            content.header.website,
-            ] as string[]
+                content.header.email,
+                content.header.location,
+                content.header.linkedin,
+                content.header.github,
+                content.header.website,
+              ] as string[]
             )
               .map((v) => sanitizeResumeText(v).trim())
-            .filter(Boolean)
+              .filter(Boolean)
               .map((val, idx, arr) => (
-            <React.Fragment key={`${idx}-${val}`}>
-              <span>{val}</span>
-              {idx < arr.length - 1 && (
-                <span className="mx-2 text-zinc-400"> | </span>
-              )}
-            </React.Fragment>
+                <React.Fragment key={`${idx}-${val}`}>
+                  <span>{val}</span>
+                  {idx < arr.length - 1 && (
+                    <span className="mx-2 text-zinc-400"> | </span>
+                  )}
+                </React.Fragment>
               ))}
           </p>
         </header>

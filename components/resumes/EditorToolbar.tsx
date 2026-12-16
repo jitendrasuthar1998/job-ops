@@ -9,6 +9,7 @@ import {
   Bold,
   Check,
   ChevronDown,
+  Download,
   Eye,
   EyeOff,
   Italic,
@@ -48,32 +49,32 @@ export const TEMPLATE_OPTIONS: Array<{
   name: string;
   subtitle: string;
 }> = [
-  {
-    id: "tech_pro",
-    name: "Developer Pro",
-    subtitle: "Clean PDF style: blue title, company & rules",
-  },
-  {
-    id: "modern",
-    name: "Modern Clean",
-    subtitle: "Crisp sans-serif with accent dividers",
-  },
-  {
-    id: "classic",
-    name: "Harvard Classic",
-    subtitle: "Centered serif, traditional ATS standard",
-  },
-  {
-    id: "executive",
-    name: "Executive Accent",
-    subtitle: "Left accent bar & bold hierarchy",
-  },
-  {
-    id: "minimal",
-    name: "Minimalist ATS",
-    subtitle: "High-density monochrome (Jake's style)",
-  },
-];
+    {
+      id: "tech_pro",
+      name: "Developer Pro",
+      subtitle: "Clean PDF style: blue title, company & rules",
+    },
+    {
+      id: "modern",
+      name: "Modern Clean",
+      subtitle: "Crisp sans-serif with accent dividers",
+    },
+    {
+      id: "classic",
+      name: "Harvard Classic",
+      subtitle: "Centered serif, traditional ATS standard",
+    },
+    {
+      id: "executive",
+      name: "Executive Accent",
+      subtitle: "Left accent bar & bold hierarchy",
+    },
+    {
+      id: "minimal",
+      name: "Minimalist ATS",
+      subtitle: "High-density monochrome (Jake's style)",
+    },
+  ];
 
 function TemplateMiniPreview({
   id,
@@ -258,6 +259,8 @@ interface EditorToolbarProps {
   onChangeContent: (next: ResumeContent) => void;
   zoom: number;
   onZoomChange: (nextZoom: number) => void;
+  onDownloadPdf: () => void;
+  downloadingPdf?: boolean;
   onExportPdf: () => void;
   onOpenAiImport: () => void;
   isSidebarOpen: boolean;
@@ -273,6 +276,8 @@ export function EditorToolbar({
   onChangeContent,
   zoom,
   onZoomChange,
+  onDownloadPdf,
+  downloadingPdf = false,
   onExportPdf,
   onOpenAiImport,
   isSidebarOpen,
@@ -409,11 +414,10 @@ export function EditorToolbar({
                             updateStyle({ template: tpl.id });
                             setTemplatesOpen(false);
                           }}
-                          className={`rounded-lg border p-2 text-left transition ${
-                            isSelected
+                          className={`rounded-lg border p-2 text-left transition ${isSelected
                               ? "border-indigo-500 bg-indigo-500/10 ring-1 ring-indigo-500/40"
                               : "border-slate-800 bg-slate-950 hover:border-slate-600"
-                          }`}
+                            }`}
                         >
                           <TemplateMiniPreview
                             id={tpl.id}
@@ -444,11 +448,10 @@ export function EditorToolbar({
                   key={size}
                   type="button"
                   onClick={() => updateStyle({ fontSize: size })}
-                  className={`rounded-md px-2 py-1 capitalize transition ${
-                    style.fontSize === size
+                  className={`rounded-md px-2 py-1 capitalize transition ${style.fontSize === size
                       ? "bg-slate-800 font-medium text-white"
                       : "text-slate-400 hover:text-slate-200"
-                  }`}
+                    }`}
                 >
                   {size}
                 </button>
@@ -532,11 +535,10 @@ export function EditorToolbar({
                   title={`Accent: ${preset.label}`}
                   onClick={() => updateStyle({ accentColor: preset.value })}
                   style={{ backgroundColor: preset.value }}
-                  className={`h-3.5 w-3.5 rounded-full transition-transform ${
-                    style.accentColor.toLowerCase() === preset.value
+                  className={`h-3.5 w-3.5 rounded-full transition-transform ${style.accentColor.toLowerCase() === preset.value
                       ? "scale-110 ring-2 ring-white ring-offset-1 ring-offset-slate-950"
                       : "hover:scale-105"
-                  }`}
+                    }`}
                 />
               ))}
             </div>
@@ -699,11 +701,26 @@ export function EditorToolbar({
 
           <button
             type="button"
-            onClick={onExportPdf}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+            disabled={downloadingPdf}
+            onClick={onDownloadPdf}
+            title="Download formatted ATS-friendly PDF"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-60 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
           >
-            <Printer className="h-3.5 w-3.5" />
-            Export PDF
+            {downloadingPdf ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            Download PDF
+          </button>
+
+          <button
+            type="button"
+            onClick={onExportPdf}
+            title="Browser Print Preview"
+            className="p-1.5 rounded-lg border border-slate-700 text-slate-300 hover:text-white hover:bg-slate-800"
+          >
+            <Printer className="h-4 w-4" />
           </button>
 
           <button
